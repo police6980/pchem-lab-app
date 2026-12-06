@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CAST — 증기 압력의 동적 평형</title>
+    <!-- ?v= = 캐시 무효화 (옛 main.js 캐시 + 새 페이지 파일 → 중복 선언으로 빈 화면 방지). 로컬 js·css 모두 같은 값,
+         동결·배포 때 네 페이지(boyle·vapor·dalton·particles)를 함께 올림 — tests/page-boot-test.js 가 빠짐·어긋남을 잡음. vendor/ 는 경로에 버전 -->
+    <link rel="stylesheet" href="css/style.css?v=2026-11-28">
+    <!-- defer 로드. docx(보일 보고서 전용)는 로드하지 않음. godirect = Vernier 센서 모드 (버전 고정) -->
+    <script src="vendor/p5@1.11.2/lib/p5.min.js" defer></script>
+    <script src="vendor/@vernier/godirect@1.8.3/dist/godirect.min.umd.js" defer></script>
+    <script src="js/simulation.js?v=2026-11-28" defer></script>
+    <script src="js/renderer.js?v=2026-11-28" defer></script>
+    <script src="js/protocol.js?v=2026-11-28" defer></script>
+    <script src="js/serial.js?v=2026-11-28" defer></script>
+    <script src="js/vernier.js?v=2026-11-28" defer></script>
+    <script src="js/logger.js?v=2026-11-28" defer></script>
+    <script src="js/tutor.js?v=2026-11-28" defer></script>
+    <script src="js/ui.js?v=2026-11-28" defer></script>
+    <script src="js/vapor.js?v=2026-11-28" defer></script>
+    <script src="js/vapor-mbl.js?v=2026-11-28" defer></script>
+    <script src="js/vapor-tutor.js?v=2026-11-28" defer></script>
+    <script src="js/vapor-app.js?v=2026-11-28" defer></script>
+    <script src="js/main.js?v=2026-11-28" defer></script>
+    <!-- fixup 17a 의 <head> 인라인 접힘 스크립트 삭제 — <body> 생성 전에 실행돼 1600px 미만에서
+         매번 TypeError (document.body = null). 같은 동작을 main.js 상단(_narrowViewport)이 수행. -->
+</head>
+<body data-page="vapor">
+    <nav class="page-nav">
+        <a href="index.html" class="nav-home" title="홈으로 돌아가기">🏠 홈으로</a>
+        <h1 class="page-title">CAST — 증기 압력의 동적 평형</h1>
+    </nav>
+
+    <!-- fixup 17d — boyle #basic-mode 패턴 정확 복제 (17b 정공법 복귀).
+         #vapor-page-wrap = flex row, <main> = flex:1 + min-width:0, <aside> = flex-basis 380.
+         vapor-layout-v2 max-width 1900 정책 (15l) 그대로 main 안 보존.
+         CC 진단 핵심: @media 1599 룰을 1199 로 축소 → ≥1200 flex 자동 축소 정상 작동.
+         body.sidebar-collapsed → 전역 #ai-sidebar { display:none } → main 자동 100% 확장. -->
+    <div id="vapor-page-wrap" class="vapor-page-wrap">
+    <main id="vapor-main-container" class="vapor-main-container">
+    <div id="vapor-layout-v2" class="vapor-layout-v2">
+
+        <!-- ====== 위쪽 가로 영역 (fixup 15h — 사이드바 변신, 2 row layout) ====== -->
+        <section id="vapor-top-control" class="vapor-top-control" aria-label="실험 제어 + 측정 모드">
+            <!-- Row 1: 실험 설정 + 시작/리셋 + 보조 정보 -->
+            <div class="vapor-top-control-row">
+                <span class="vapor-top-control-label">실험 설정</span>
+                <div class="vapor-top-field">
+                    <label for="vapor-v-flask">플라스크</label>
+                    <select id="vapor-v-flask">
+                        <option value="100">100 mL</option>
+                        <option value="250" selected>250 mL</option>
+                        <option value="500">500 mL</option>
+                    </select>
+                </div>
+                <div class="vapor-top-field">
+                    <label for="vapor-v-liquid">액체 부피</label>
+                    <div class="vapor-top-field-number-row">
+                        <input type="number" id="vapor-v-liquid" min="1" step="1" value="50">
+                        <span class="vapor-field-unit">mL</span>
+                    </div>
+                </div>
+                <!-- fixup 15m — V_gas 칸 신규 (input + readonly, 자동 채워짐 V_flask - V_liquid) -->
+                <div class="vapor-top-field">
+                    <label for="vapor-v-gas">기체 부피</label>
+                    <div class="vapor-top-field-number-row">
+                        <input type="number" id="vapor-v-gas" value="200" readonly tabindex="-1">
+                        <span class="vapor-field-unit">mL</span>
+                    </div>
+                </div>
+                <small id="vapor-v-liquid-guard" class="vapor-guard-note vapor-guard-inline" data-state="ok"></small>
+                <div class="vapor-top-field">
+                    <label for="vapor-liquid-type">액체 종류</label>
+                    <select id="vapor-liquid-type">
+                        <option value="water" selected>물 (H₂O)</option>
+                    </select>
+                </div>
+                <div class="vapor-top-button-row">
+                    <button id="vapor-btn-start" type="button" class="vapor-btn-primary">실험 시작</button>
+                    <button id="vapor-btn-reset" type="button" class="vapor-btn-secondary" disabled>리셋</button>
+                </div>
+                <!-- fixup 15m — .vapor-top-info (1 입자 ≈ X mmol) 폐기, 시뮬 헤더 옆 이동 -->
+            </div>
+
+            <!-- Row 2: 측정 모드 (시뮬레이션 / Vernier 센서) + help-text.
+                 WS(에뮬레이터)·ESP32 실센서는 이 페이지에서 지원하지 않음 (교사 연구 = Vernier Go Direct 만). -->
+            <div class="vapor-top-control-row">
+                <span class="vapor-top-control-label">측정 모드</span>
+                <div class="vapor-mode-toggle" role="group" aria-label="측정 모드 선택">
+                    <button type="button" class="vapor-mode-btn is-active" data-mode="mock" aria-pressed="true">🖥 시뮬레이션</button>
+                    <button type="button" class="vapor-mode-btn" data-mode="vernier" aria-pressed="false">📡 Vernier 센서</button>
+                </div>
+                <p id="vapor-mode-help" class="vapor-help-text vapor-help-inline">
+                    시뮬레이션: 온도를 입력하고 [실험 시작]을 누르세요.
+                </p>
+            </div>
+
+            <!-- Row 3~5: Vernier 센서 측정 (📡 Vernier 센서 모드에서만 표시, web/js/vapor-mbl.js).
+                 ① 기준(T₀·P₀) → ② 온도별 측정. 보정: P_air(T) = (P₀ − P_vap(T₀))·T/T₀, P_vap = 전체 압력 − P_air -->
+            <div id="vapor-mbl-panel" class="vapor-mbl-panel" hidden>
+                <div class="vapor-top-control-row">
+                    <span class="vapor-top-control-label">센서 연결</span>
+                    <button type="button" id="vapor-mbl-connect-ble" class="vapor-mbl-btn" title="Vernier Go Direct 기체 압력 센서를 블루투스로 연결">📡 블루투스로 연결</button>
+                    <button type="button" id="vapor-mbl-connect-usb" class="vapor-mbl-btn" title="Vernier Go Direct 기체 압력 센서를 USB 케이블로 연결">🔌 USB로 연결</button>
+                    <button type="button" id="vapor-mbl-disconnect" class="vapor-mbl-btn" hidden>✖ 연결 해제</button>
+                    <span id="vapor-mbl-status" class="vapor-mbl-status" data-state="off">연결 안 됨</span>
+                    <span id="vapor-mbl-device" class="vapor-mbl-device"></span>
+                    <span id="vapor-mbl-error" class="vapor-mbl-error" role="alert"></span>
+                </div>
+                <div class="vapor-top-control-row">
+                    <span class="vapor-top-control-label">온도</span>
+                    <div class="vapor-top-field">
+                        <label for="vapor-mbl-t-input">온도계 값</label>
+                        <div class="vapor-top-field-number-row">
+                            <input type="number" id="vapor-mbl-t-input" min="0" max="100" step="0.1"
+                                   inputmode="decimal" placeholder="예: 22.5" aria-label="온도계 값 (°C)"
+                                   aria-describedby="vapor-mbl-t-limit">
+                            <span class="vapor-field-unit">°C</span>
+                        </div>
+                        <span id="vapor-mbl-t-limit" class="vapor-mbl-limit">수조 최고 60 °C</span>
+                    </div>
+                    <button type="button" id="vapor-mbl-t-apply" class="vapor-mbl-btn">적용</button>
+                    <span id="vapor-mbl-t-applied" class="vapor-mbl-note">아직 적용한 온도가 없습니다.</span>
+                    <p class="vapor-help-text vapor-help-inline">
+                        기준을 잡을 때는 마개를 막은 플라스크의 온도(실온, 또는 첫 수조 온도)를, 그 뒤에는 수조 온도를 넣고 [적용]을 누릅니다.
+                        25–30 °C 에서는 증기 압력 변화가 공기 팽창에 가려지므로 측정은 약 40 °C 부터 권장합니다.
+                        적용한 온도는 시뮬레이션에도 쓰입니다.
+                    </p>
+                </div>
+                <div class="vapor-top-control-row vapor-mbl-steps-row">
+                    <span class="vapor-top-control-label">측정</span>
+                    <div class="vapor-mbl-step">
+                        <span class="vapor-mbl-step-title">① 기준 (T₀·P₀)</span>
+                        <span id="vapor-mbl-ptotal-wrap" class="vapor-mbl-readout">센서 압력 <strong id="vapor-mbl-ptotal">—</strong> kPa</span>
+                        <button type="button" id="vapor-mbl-btn-baseline" class="vapor-mbl-btn vapor-mbl-btn-primary" disabled>기준 기록</button>
+                        <span id="vapor-mbl-baseline-info" class="vapor-mbl-note"></span>
+                    </div>
+                    <div class="vapor-mbl-step">
+                        <span class="vapor-mbl-step-title">② 온도별 측정</span>
+                        <span class="vapor-mbl-readout">증기 압력 <strong id="vapor-mbl-pvap">—</strong> kPa</span>
+                        <button type="button" id="vapor-mbl-btn-record" class="vapor-mbl-btn vapor-mbl-btn-primary" disabled>측정점 기록</button>
+                        <span id="vapor-mbl-record-info" class="vapor-mbl-note"></span>
+                    </div>
+                    <span id="vapor-mbl-stab" class="vapor-mbl-stab" data-state="none">—</span>
+                    <span id="vapor-mbl-warn" class="vapor-mbl-warn" role="status"></span>
+                </div>
+                <details class="vapor-mbl-teacher">
+                    <summary>교사용: 보정 세부값</summary>
+                    <div class="vapor-mbl-teacher-body">
+                        <span>센서 전체 압력 <strong id="vapor-mbl-detail-ptotal">—</strong> kPa</span>
+                        <span>공기 분압 P<sub>air</sub>(T) <strong id="vapor-mbl-detail-pair">—</strong> kPa</span>
+                        <span>기준 표 P<sub>vap</sub>(T) <strong id="vapor-mbl-pref">—</strong> kPa</span>
+                        <span>기준 T₀ <strong id="vapor-mbl-detail-t0">—</strong> °C · P₀ <strong id="vapor-mbl-detail-p0">—</strong> kPa ·
+                            기준 표 P<sub>vap</sub>(T₀) <strong id="vapor-mbl-detail-pvapt0">—</strong> kPa</span>
+                        <span class="vapor-mbl-formula">
+                            P<sub>air</sub>(T) = (P₀ − P<sub>vap</sub>(T₀)) × T / T₀ (절대 온도),
+                            P<sub>vap</sub>(T) = 전체 압력 − P<sub>air</sub>(T).
+                            가정: T₀에서 플라스크 속 공기가 수증기로 포화, 부피·공기 양 일정(새지 않음), 기체 온도 = 수조 온도.
+                            화면의 증기 압력은 최근 1초 평균, 기록값은 최근 5초 평균입니다.
+                        </span>
+                    </div>
+                </details>
+            </div>
+        </section>
+
+        <!-- ====== 메인 행: 시뮬 / 카드 (fixup 15h — 사이드바 폐기로 시뮬 width ↑) ====== -->
+        <div class="vapor-top-row">
+
+            <!-- 중: 영역 1 — 시뮬 + T 제어 (바깥 #vapor-main-container 가 main → 여기는 section) -->
+            <section id="vapor-sim-region" class="vapor-sim-region" aria-label="입자 시뮬레이션">
+                <header class="vapor-sim-header">
+                    <span class="vapor-sim-elapsed">
+                        ⏱ <span id="vapor-elapsed-time">—</span>
+                    </span>
+                    <!-- fixup 15q — 평형 배지 rate 카드로 이동, mmol 만 우측 정렬 -->
+                    <span class="vapor-sim-mmol-info">
+                        액체 1 입자 ≈ <span id="vapor-mmol-per-particle">—</span> mmol
+                    </span>
+                </header>
+
+                <div id="vapor-canvas-container" class="vapor-canvas-container">
+                    <div class="vapor-canvas-placeholder">
+                        <div class="vapor-sim-placeholder-icon" aria-hidden="true">🧪</div>
+                        <p class="vapor-sim-placeholder-text">실험 시작 버튼을 눌러 시뮬레이션을 활성화하세요.</p>
+                        <p class="vapor-sim-placeholder-hint">증발·응축 사건이 입자 수준으로 시각화됩니다.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 우: 영역 2 — 3 카드 -->
+            <aside id="vapor-cards-region" class="vapor-cards-region" aria-label="측정 카드">
+
+                <!-- T + P 카드 통합 (fixup 12 + 15f) — mock 단계 P 영역 hidden, real 진입 시 부활 -->
+                <section class="vapor-card vapor-card-tp">
+                    <h4>온도와 증기 압력</h4>
+
+                    <!-- T 영역 -->
+                    <div class="vapor-tp-section vapor-tp-temp">
+                        <div class="vapor-tp-section-label" id="vapor-tp-temp-label">온도 T</div>
+                        <!-- mock: number input (소수점 허용, fixup 13) + 5 프리셋 보조 -->
+                        <div class="vapor-tp-temp-mock">
+                            <div class="vapor-tp-input-row">
+                                <input type="number" id="vapor-t-input" class="vapor-tp-temp-input"
+                                       min="0" max="100" step="0.1" value="25" inputmode="decimal" aria-label="온도 직접 입력 (°C)">
+                                <span class="vapor-tp-unit">°C</span>
+                                <button type="button" id="vapor-t-apply" class="vapor-t-apply-btn">입력</button>
+                            </div>
+                            <div class="vapor-t-presets" id="vapor-t-presets" role="group" aria-label="온도 프리셋">
+                                <button type="button" class="vapor-t-preset-btn is-active" data-temp="25">25</button>
+                                <button type="button" class="vapor-t-preset-btn" data-temp="35">35</button>
+                                <button type="button" class="vapor-t-preset-btn" data-temp="45">45</button>
+                                <button type="button" class="vapor-t-preset-btn" data-temp="55">55</button>
+                                <button type="button" class="vapor-t-preset-btn" data-temp="65">65</button>
+                            </div>
+                            <small id="vapor-t-guard" class="vapor-tp-guard-note" data-state="ok"></small>
+                        </div>
+                        <!-- Vernier 센서 모드: 센서 패널에서 [적용]한 온도계 값 (큰 숫자) -->
+                        <div class="vapor-tp-temp-real vapor-real-only" hidden>
+                            <span id="vapor-temp-real-val">—</span>
+                            <small>°C</small>
+                        </div>
+                    </div>
+
+                    <!-- 구분선 (fixup 15j 부활) — T 영역 / P 영역 -->
+                    <div class="vapor-tp-divider" aria-hidden="true"></div>
+
+                    <!-- P 영역 (fixup 15j 부활 단일 측정값 + 모드별 source.
+                         fixup 15s — 그래픽화: 좌 55% SVG 아날로그 압력계 / 우 45% LCD 전자시계 + 입자 막대.
+                         15p 가스 입자 inline 텍스트 → 15s 우측 영역 막대 + LCD 풍 시각 풍부.
+                         mock = world.pressureKPa / real (Phase 6.3+) = 실측 센서 → 동일 DOM, source 자동 전환) -->
+                    <div class="vapor-tp-section vapor-tp-pressure">
+                        <div class="vapor-tp-section-label" id="vapor-tp-pressure-label">증기 압력 P<sub>vap</sub> (시뮬레이션)</div>
+                        <!-- Vernier 센서 모드 안내 (기준 기록 전 / 보정값) — 시뮬레이션 모드에서는 숨김 -->
+                        <small id="vapor-tp-pressure-note" class="vapor-tp-pressure-note" hidden></small>
+                        <div class="vapor-tp-pressure-body">
+                            <!-- 좌 55%: SVG 반원 아날로그 압력계 (0~30 kPa, 바늘 ±90° rotate) -->
+                            <div class="vapor-tp-pressure-left">
+                                <svg class="vapor-pressure-gauge" viewBox="0 0 200 120" aria-hidden="true">
+                                    <!-- 배경 호 (회색 트랙) -->
+                                    <path d="M 15 105 A 85 85 0 0 1 185 105"
+                                          stroke="#e2e8f0" stroke-width="10" fill="none" stroke-linecap="round"/>
+                                    <!-- 주요 눈금 + 라벨 (0 / 10 / 20 / 30 kPa) -->
+                                    <g class="gauge-ticks">
+                                        <line x1="15" y1="105" x2="22" y2="105" stroke="#64748b" stroke-width="2"/>
+                                        <text x="10" y="118" font-size="9" fill="#64748b" text-anchor="middle">0</text>
+                                        <line x1="57.5" y1="31.4" x2="62" y2="38.5" stroke="#64748b" stroke-width="2"/>
+                                        <text x="42" y="48" font-size="9" fill="#64748b" text-anchor="middle">10</text>
+                                        <line x1="142.5" y1="31.4" x2="138" y2="38.5" stroke="#64748b" stroke-width="2"/>
+                                        <text x="158" y="48" font-size="9" fill="#64748b" text-anchor="middle">20</text>
+                                        <line x1="185" y1="105" x2="178" y2="105" stroke="#64748b" stroke-width="2"/>
+                                        <text x="190" y="118" font-size="9" fill="#64748b" text-anchor="middle">30</text>
+                                    </g>
+                                    <!-- 바늘 (CSS transform rotate 동적 갱신, pivot 100,105) -->
+                                    <g id="vapor-gauge-needle" style="transform-origin: 100px 105px; transform: rotate(-90deg)">
+                                        <line x1="100" y1="105" x2="100" y2="28" stroke="#dc2626" stroke-width="3" stroke-linecap="round"/>
+                                        <circle cx="100" cy="105" r="6" fill="#1e293b"/>
+                                    </g>
+                                    <!-- 중앙 큰 숫자 (호 안 표시) -->
+                                    <text x="100" y="92" font-size="18" font-weight="700" fill="#0f172a"
+                                          text-anchor="middle" font-family="ui-monospace, monospace">
+                                        <tspan id="vapor-pressure-val">—</tspan>
+                                    </text>
+                                    <text x="100" y="110" font-size="10" fill="#64748b" text-anchor="middle">kPa</text>
+                                </svg>
+                            </div>
+                            <!-- 우 45%: LCD 풍 전자시계 + 입자 수 막대 (시뮬레이션 값 — Vernier 센서 모드에서는 숨김) -->
+                            <div class="vapor-tp-pressure-right" id="vapor-tp-pressure-right">
+                                <div class="vapor-tp-clock">
+                                    <span class="vapor-tp-clock-label" title="[실험 시작]부터 [⊕ 평형 확정]을 누를 때까지 걸린 시간 (온도를 바꿔도 이어서 셈, 시뮬레이션이 멈춘 시간(다른 탭을 볼 때 등)은 빼고 셈)">확정 시각</span>
+                                    <span class="vapor-tp-clock-value" id="vapor-eq-reach-time">—:—</span>
+                                </div>
+                                <div class="vapor-tp-particles">
+                                    <div class="vapor-tp-particles-label">
+                                        기체 입자 <strong id="vapor-gas-count">—</strong> 개
+                                    </div>
+                                    <div class="vapor-tp-particles-bar-wrap" aria-hidden="true">
+                                        <div id="vapor-tp-particles-bar" class="vapor-tp-particles-bar"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- rate 카드 -->
+                <section class="vapor-card vapor-card-rate">
+                    <h4>증발 / 응축 속도</h4>
+                    <canvas id="vapor-rate-canvas" width="256" height="140"></canvas>
+                    <div class="vapor-rate-readouts">
+                        <div class="vapor-rate-cell">
+                            <span class="vapor-rate-label" style="color:#2563EB;">증발</span>
+                            <span class="vapor-rate-value"><span id="vapor-evap-rate">—</span> /s</span>
+                        </div>
+                        <div class="vapor-rate-cell">
+                            <span class="vapor-rate-label" style="color:#EA580C;">응축</span>
+                            <span class="vapor-rate-value"><span id="vapor-cond-rate">—</span> /s</span>
+                        </div>
+                        <!-- 비율 cell (fixup 11 — mock 학습 단서, zone 색 분기) -->
+                        <div class="vapor-rate-cell vapor-rate-cell-ratio">
+                            <span class="vapor-rate-label">비율</span>
+                            <span class="vapor-rate-value vapor-ratio-text" id="vapor-ratio-val" data-zone="none">—</span>
+                        </div>
+                    </div>
+                    <!-- fixup 15r — 배지 + [확정] 버튼 readouts 아래 (균형 spacing).
+                         15q: graph → badge+btn → readouts → note → 15r: graph → readouts → badge+btn → note -->
+                    <div class="vapor-rate-eq-row">
+                        <span id="vapor-equilibrium-badge" class="vapor-eq-badge" data-state="none">
+                            평형 비도달
+                        </span>
+                        <button type="button" id="vapor-btn-record" class="vapor-record-btn" disabled>
+                            ⊕ 평형 확정
+                        </button>
+                    </div>
+                    <p class="vapor-card-note">
+                        두 곡선이 만나는 시점 = 정성적 평형. 비율이 1.0 근처로 유지되어 배지가 '평형 감지'(녹색)가 되면 [⊕ 평형 확정]을 누릅니다.
+                    </p>
+                </section>
+
+                <!-- fixup 15h — 분자 수 카드 폐기 (시뮬 자체가 입자 수 시각 인지 단서) -->
+            </aside>
+        </div>
+
+        <!-- ====== 영역 3 — 측정점 표 + P-T 그래프 (fixup 15j — mock 활성, 단일 측정값) ====== -->
+        <section id="vapor-measurement-region" class="vapor-measurement-region" aria-label="측정점 누적 + P-T 그래프">
+            <div class="vapor-measure-table-wrap">
+                <div class="vapor-measure-header">
+                    <h3>측정점</h3>
+                    <!-- fixup 15q — [⊕ 평형 확정] rate 카드 이동. 측정점 영역 = [CSV 저장] + [초기화] -->
+                    <button type="button" id="vapor-btn-export-csv" class="vapor-export-btn" disabled
+                            title="측정점을 먼저 기록하세요">측정점 CSV 저장</button>
+                    <button type="button" id="vapor-btn-clear-points" class="vapor-clear-btn" disabled>
+                        측정점 초기화
+                    </button>
+                </div>
+                <!-- 6 컬럼: # / 출처(시뮬레이션·센서) / T / P_vap / 확정 시각(시뮬: [실험 시작] 뒤 [⊕ 평형 확정]까지 s) / 삭제.
+                     센서 행의 P_vap = 공기 분압을 뺀 보정값 (전체 압력·공기 분압은 CSV 에만) -->
+                <table class="vapor-measure-table" id="vapor-measure-table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>출처</th>
+                            <th>T (°C)</th>
+                            <th>P<sub>vap</sub> (kPa)</th>
+                            <th title="시뮬레이션: [실험 시작]부터 [⊕ 평형 확정]을 누를 때까지 걸린 시간 (온도를 바꿔도 이어서 셈, 시뮬레이션이 멈춘 시간(다른 탭을 볼 때 등)은 빼고 셈)">확정 시각 (s)</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="vapor-measure-tbody">
+                        <tr class="vapor-measure-empty"><td colspan="6">아직 측정점이 없습니다. 시뮬레이션은 [⊕ 평형 확정], 센서는 [측정점 기록]으로 추가합니다.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="vapor-pt-graph-wrap">
+                <!-- 2026-11-27 — [P–T]·[ln P–1/T] 버튼으로 같은 자리에서 그래프 전환 (같은 측정점, vapor-app.js drawPTGraph·drawLnPGraph).
+                     처음 = P–T. ln P–1/T 쪽에만 ΔH_vap 추정 줄(#vapor-lnp-estimate)과 범례(#vapor-lnp-graph-note) -->
+                <div class="vapor-graph-header">
+                    <h3 id="vapor-graph-title">P-T 그래프</h3>
+                    <div class="vapor-graph-view-toggle" role="group" aria-label="그래프 종류">
+                        <button type="button" id="vapor-graph-view-pt" class="vapor-graph-view-btn is-active" aria-pressed="true">P–T</button>
+                        <button type="button" id="vapor-graph-view-lnp" class="vapor-graph-view-btn" aria-pressed="false"><span class="vapor-ln">ln</span> P–1/T</button>
+                    </div>
+                </div>
+                <canvas id="vapor-pt-graph-canvas" width="380" height="240"></canvas>
+                <canvas id="vapor-lnp-graph-canvas" width="380" height="240" hidden aria-label="ln P–1/T 그래프"></canvas>
+                <p id="vapor-lnp-estimate" class="vapor-lnp-estimate" hidden></p>
+                <p id="vapor-lnp-graph-note" class="vapor-card-note" hidden>
+                    회색 점선 = 기준 표 값 · 파란 원 = 시뮬레이션 · 주황 사각 = 센서 측정(보정값) ·
+                    같은 출처의 점이 3개 이상이면 최소제곱 직선을 긋고, 기울기 = −ΔH<sub>vap</sub>/R (R = 8.314 J/(mol·K))로
+                    증발 엔탈피를 추정합니다 (출처마다 따로).
+                </p>
+                <p id="vapor-pt-graph-note" class="vapor-card-note">
+                    회색 점선 = 기준 표 값(물의 증기 압력) · 파란 원 = 시뮬레이션 · 주황 사각 = 센서 측정(보정값) ·
+                    같은 출처의 점이 4개 이상이면 선으로 연결. 시뮬레이션 압력은 기준 표 값에 맞춰 보정했습니다 — 평형에 이른 뒤에도 입자 수가 흔들려 값이 몇 % 오르내립니다.
+                </p>
+            </div>
+        </section>
+    </div>
+    </main>
+
+    <!-- fixup 17d — AI 튜터 사이드바 (boyle/dalton 동일 패턴, id/class 100% 정합) +
+         flex 부모 #vapor-page-wrap 안 main 옆 sibling.
+         tutor.js factory 의 #ai-sidebar 셀렉터 사용.
+         ≥1200 flex 자동 축소 / ≤1199 전역 overlay (style.css 'Responsive Step 1' @media (max-width: 1199px)). -->
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            document.getElementById("btn-ai-collapse")?.addEventListener("click", () => {
+                document.body.classList.toggle("sidebar-collapsed");
+            });
+            document.getElementById("ai-reopen-btn")?.addEventListener("click", () => {
+                document.body.classList.remove("sidebar-collapsed");
+            });
+        });
+    </script>
+    <aside id="ai-sidebar" class="ai-sidebar">
+        <header class="sidebar-header">
+            <h2>🤖 AI 튜터</h2>
+            <div class="header-actions">
+                <button id="btn-toggle-settings" title="설정" aria-label="설정 토글" class="icon-btn">⚙</button>
+                <button id="btn-ai-collapse" title="사이드바 접기" aria-label="사이드바 접기" class="icon-btn">×</button>
+            </div>
+        </header>
+        <div id="ai-settings-panel" class="settings-panel">
+            <div class="api-key-hint">
+                🔑 API 키는 <a href="index.html">🏠 홈</a> 에서 설정합니다.
+                <button type="button" id="btn-key-forget" class="key-forget-btn">키 삭제</button>
+            </div>
+            <div class="options-row">
+                <label>학생 수준
+                    <select id="ai-student-level">
+                        <option value="elem">초등학생</option>
+                        <option value="middle">중학생</option>
+                        <option value="high" selected>고등학생</option>
+                        <option value="univ">대학생</option>
+                    </select>
+                </label>
+                <label>모델
+                    <select id="ai-model">
+                        <option value="claude-sonnet-4-6" selected>Sonnet</option>
+                        <option value="claude-opus-4-7">Opus</option>
+                    </select>
+                </label>
+            </div>
+            <div class="usage-display">
+                이번 세션 사용량:
+                <span id="tokens-used">0</span> 토큰
+                (약 <span id="cost-estimate">0</span>원)
+            </div>
+        </div>
+        <div class="sidebar-body">
+            <!-- ↺ 는 탭 버튼 밖 형제 버튼 — 키보드·스크린리더로도 탭 선택과 초기화를 따로 쓸 수 있게 -->
+            <nav class="question-tabs">
+                <div class="tab-item">
+                    <button class="tab-btn active" data-q="1"><span>Q1</span></button>
+                    <button type="button" class="tab-reset" data-reset-q="1" title="이 탭 대화 초기화" aria-label="Q1 대화 초기화">↺</button>
+                </div>
+                <div class="tab-item">
+                    <button class="tab-btn" data-q="2"><span>Q2</span></button>
+                    <button type="button" class="tab-reset" data-reset-q="2" title="이 탭 대화 초기화" aria-label="Q2 대화 초기화">↺</button>
+                </div>
+                <div class="tab-item">
+                    <button class="tab-btn" data-q="3"><span>Q3</span></button>
+                    <button type="button" class="tab-reset" data-reset-q="3" title="이 탭 대화 초기화" aria-label="Q3 대화 초기화">↺</button>
+                </div>
+                <div class="tab-item">
+                    <button class="tab-btn" data-q="4"><span>Q4</span></button>
+                    <button type="button" class="tab-reset" data-reset-q="4" title="이 탭 대화 초기화" aria-label="Q4 대화 초기화">↺</button>
+                </div>
+                <div class="tab-item">
+                    <button class="tab-btn tab-btn-free" data-q="free"><span>💬 자유</span></button>
+                    <button type="button" class="tab-reset" data-reset-q="free" title="이 탭 대화 초기화" aria-label="자유 질문 대화 초기화">↺</button>
+                </div>
+            </nav>
+            <div class="question-context" id="question-context">
+                <small>현재 대화 주제:</small>
+                <p class="question-snippet" id="question-snippet"></p>
+            </div>
+            <div class="conversation-scroll" id="conversation-scroll">
+                <div class="empty-state" id="conversation-empty">
+                    아직 대화가 없습니다.<br>
+                    왼쪽에서 [대화 시작]을 눌러주세요.
+                </div>
+                <div class="messages-list" id="messages-list"></div>
+            </div>
+        </div>
+        <div id="conversation-end-controls" class="conversation-end-controls" hidden>
+            <button id="btn-close-q" type="button" title="이 탭의 탐구를 마무리하고 요약받기">✓ 대화 마무리</button>
+        </div>
+        <div class="message-input-area">
+            <textarea id="message-input"
+                      placeholder="메시지 입력 (Enter 전송, Shift+Enter 줄바꿈) — 이름·학교 같은 개인정보는 쓰지 마세요"
+                      rows="2" disabled></textarea>
+            <button id="btn-send-message" title="전송" disabled>↑</button>
+        </div>
+        <div class="tutor-save-row">
+            <button id="btn-save-conversation" type="button"
+                    title="Q1~Q4·자유 질문 대화 전체를 텍스트 파일(.txt)로 저장">💾 대화 저장 (.txt)</button>
+        </div>
+    </aside>
+    </div><!-- /#vapor-page-wrap -->
+    <button id="ai-reopen-btn" title="AI 튜터 열기">💬</button>
+</body>
+</html>

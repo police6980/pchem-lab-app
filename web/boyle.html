@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CAST — 보일 법칙</title>
+    <!-- ?v= = 캐시 무효화 (옛 main.js 캐시 + 새 페이지 파일 → 중복 선언으로 빈 화면 방지). 로컬 js·css 모두 같은 값,
+         동결·배포 때 네 페이지(boyle·vapor·dalton·particles)를 함께 올림 — tests/page-boot-test.js 가 빠짐·어긋남을 잡음. vendor/ 는 경로에 버전 -->
+    <link rel="stylesheet" href="css/style.css?v=2026-11-28">
+    <!-- 외부 라이브러리: defer (파싱 차단 X, 문서 순서대로 실행). 2026-11-27 부터 CDN 대신 같은 출처 web/vendor/
+         (npm 원본 그대로·버전 고정 — 학교망 CDN 차단, API 키가 있는 페이지의 공급망 위험. web/vendor/README.md) -->
+    <script src="vendor/p5@1.11.2/lib/p5.min.js" defer></script>
+    <script src="vendor/docx@8.5.0/build/index.umd.js" defer></script>
+    <script src="vendor/@vernier/godirect@1.8.3/dist/godirect.min.umd.js" defer></script>
+    <script src="js/simulation.js?v=2026-11-28" defer></script>
+    <script src="js/renderer.js?v=2026-11-28" defer></script>
+    <script src="js/protocol.js?v=2026-11-28" defer></script>
+    <script src="js/serial.js?v=2026-11-28" defer></script>
+    <script src="js/vernier.js?v=2026-11-28" defer></script>
+    <script src="js/logger.js?v=2026-11-28" defer></script>
+    <script src="js/tutor.js?v=2026-11-28" defer></script>
+    <script src="js/tutor-report-boyle.js?v=2026-11-28" defer></script>
+    <script src="js/ai-tutor.js?v=2026-11-28" defer></script>
+    <script src="js/ui.js?v=2026-11-28" defer></script>
+    <script src="js/boyle-app.js?v=2026-11-28" defer></script>
+    <script src="js/main.js?v=2026-11-28" defer></script>
+</head>
+<body data-page="boyle">
+    <nav class="page-nav">
+        <a href="index.html" class="nav-home" title="홈으로 돌아가기">🏠 홈으로</a>
+        <h1 class="page-title">CAST — 보일 법칙</h1>
+    </nav>
+    <div id="basic-mode">
+    <main id="main-container" class="main-area">
+        <section id="section-controls">
+            <div id="sensor-panel">
+                <div id="sensor-mode-toggle">
+                    <button id="btn-mode-mock" class="active" aria-pressed="true">🖥 시뮬레이션</button>
+                    <button id="btn-mode-ws" aria-pressed="false">🔌 에뮬레이터</button>
+                    <button id="btn-mode-real" aria-pressed="false">⚡ 실센서</button>
+                    <button id="btn-mode-vernier" aria-pressed="false">📡 Vernier</button>
+                </div>
+                <div id="sensor-real-controls" class="hidden">
+                    <button id="btn-serial-connect">🔌 포트 연결</button>
+                    <button id="btn-serial-disconnect" class="hidden">✖ 연결 해제</button>
+                    <span id="serial-status">연결 안 됨</span>
+                    <span id="serial-sensor-label"></span>
+                    <button id="btn-serial-calib" disabled>🎯 영점 캘리브</button>
+                </div>
+                <div id="sensor-vernier-controls" class="hidden">
+                    <button id="btn-vernier-connect" title="Vernier Go Direct 센서를 블루투스로 연결">📡 블루투스로 연결</button>
+                    <button id="btn-vernier-connect-usb" title="Vernier Go Direct 센서를 USB 케이블로 연결">🔌 USB로 연결</button>
+                    <button id="btn-vernier-disconnect" class="hidden">✖ 연결 해제</button>
+                    <span id="vernier-status">연결 안 됨</span>
+                    <span id="vernier-sensor-label"></span>
+                </div>
+                <div id="sensor-ws-controls" class="hidden">
+                    <span id="ws-status">연결 중...</span>
+                    <span id="ws-sensor-label"></span>
+                    <button id="btn-ws-calib" disabled>🎯 영점 캘리브</button>
+                </div>
+                <div id="serial-error" class="sensor-error"></div>
+                <div id="sensor-support-note" class="sensor-note hidden"></div>
+                <div id="pressure-warning" class="sensor-warning hidden" role="alert"></div>
+            </div>
+            <div id="volume-input-reminder" class="volume-reminder hidden">
+                📏 주사기 눈금을 확인하고 V(mL)를 직접 입력하세요
+            </div>
+            <div class="control-row control-row-temperature"></div>
+            <div class="control-row control-row-actuators"></div>
+            <div class="control-row-playback">
+                <span class="playback-label">재생 속도:</span>
+                <div class="playback-btn-group">
+                    <button class="playback-btn" data-speed="0.25">0.25x</button>
+                    <button class="playback-btn" data-speed="0.5">0.5x</button>
+                    <button class="playback-btn active" data-speed="1">1x</button>
+                </div>
+                <button class="pause-btn" id="btn-pause">⏸</button>
+            </div>
+        </section>
+        <section id="section-canvas"></section>
+        <section id="section-visuals">
+            <div id="histogram-area"></div>
+            <div id="info-panel-area"></div>
+        </section>
+        <section id="section-measurements"></section>
+        <section id="section-analysis" class="hidden"></section>
+    </main>
+    <script>
+      document.addEventListener("DOMContentLoaded", () => {
+        document.getElementById("btn-ai-collapse")?.addEventListener("click", () => {
+          document.body.classList.toggle("sidebar-collapsed");
+        });
+        document.getElementById("ai-reopen-btn")?.addEventListener("click", () => {
+          document.body.classList.remove("sidebar-collapsed");
+        });
+      });
+    </script>
+    <aside id="ai-sidebar" class="ai-sidebar">
+        <header class="sidebar-header">
+            <h2>🤖 AI 튜터</h2>
+            <div class="header-actions">
+                <button id="btn-toggle-settings" title="설정" aria-label="설정 토글" class="icon-btn">⚙</button>
+                <button id="btn-ai-collapse" title="사이드바 접기" aria-label="사이드바 접기" class="icon-btn">×</button>
+            </div>
+        </header>
+        <div id="ai-settings-panel" class="settings-panel">
+            <div class="api-key-hint">
+                🔑 API 키는 <a href="index.html">🏠 홈</a> 에서 설정합니다.
+                <button type="button" id="btn-key-forget" class="key-forget-btn">키 삭제</button>
+            </div>
+            <div class="options-row">
+                <label>학생 수준
+                    <select id="ai-student-level">
+                        <option value="elem">초등학생</option>
+                        <option value="middle">중학생</option>
+                        <option value="high" selected>고등학생</option>
+                        <option value="univ">대학생</option>
+                    </select>
+                </label>
+                <label>모델
+                    <select id="ai-model">
+                        <option value="claude-sonnet-4-6" selected>Sonnet</option>
+                        <option value="claude-opus-4-7">Opus</option>
+                    </select>
+                </label>
+            </div>
+            <div class="usage-display">
+                이번 세션 사용량:
+                <span id="tokens-used">0</span> 토큰
+                (약 <span id="cost-estimate">0</span>원)
+            </div>
+        </div>
+        <div class="sidebar-body">
+            <!-- ↺ 는 탭 버튼 밖 형제 버튼 — 키보드·스크린리더로도 탭 선택과 초기화를 따로 쓸 수 있게 -->
+            <nav class="question-tabs">
+                <div class="tab-item">
+                    <button class="tab-btn active" data-q="1"><span>Q1</span></button>
+                    <button type="button" class="tab-reset" data-reset-q="1" title="이 탭 대화 초기화" aria-label="Q1 대화 초기화">↺</button>
+                </div>
+                <div class="tab-item">
+                    <button class="tab-btn" data-q="2"><span>Q2</span></button>
+                    <button type="button" class="tab-reset" data-reset-q="2" title="이 탭 대화 초기화" aria-label="Q2 대화 초기화">↺</button>
+                </div>
+                <div class="tab-item">
+                    <button class="tab-btn" data-q="3"><span>Q3</span></button>
+                    <button type="button" class="tab-reset" data-reset-q="3" title="이 탭 대화 초기화" aria-label="Q3 대화 초기화">↺</button>
+                </div>
+                <div class="tab-item">
+                    <button class="tab-btn" data-q="4" aria-disabled="true"><span>Q4</span></button>
+                    <button type="button" class="tab-reset" data-reset-q="4" title="이 탭 대화 초기화" aria-label="Q4 대화 초기화">↺</button>
+                </div>
+                <div class="tab-item">
+                    <button class="tab-btn tab-btn-free" data-q="free"><span>💬 자유</span></button>
+                    <button type="button" class="tab-reset" data-reset-q="free" title="이 탭 대화 초기화" aria-label="자유 질문 대화 초기화">↺</button>
+                </div>
+            </nav>
+            <div class="question-context" id="question-context">
+                <small>현재 대화 주제:</small>
+                <p class="question-snippet" id="question-snippet"></p>
+            </div>
+            <div class="conversation-scroll" id="conversation-scroll">
+                <div class="empty-state" id="conversation-empty">
+                    아직 대화가 없습니다.<br>
+                    왼쪽에서 [대화 시작]을 눌러주세요.
+                </div>
+                <div class="messages-list" id="messages-list"></div>
+            </div>
+        </div>
+        <div id="conversation-end-controls" class="conversation-end-controls" hidden>
+            <button id="btn-close-q" type="button" title="이 탭의 탐구를 마무리하고 요약받기">✓ 대화 마무리</button>
+        </div>
+        <div class="message-input-area">
+            <textarea id="message-input"
+                      placeholder="메시지 입력 (Enter 전송, Shift+Enter 줄바꿈) — 이름·학교 같은 개인정보는 쓰지 마세요"
+                      rows="2" disabled></textarea>
+            <button id="btn-send-message" title="전송" disabled>↑</button>
+        </div>
+        <div class="tutor-save-row">
+            <button id="btn-save-conversation" type="button"
+                    title="Q1~Q4·자유 질문 대화 전체를 텍스트 파일(.txt)로 저장">💾 대화 저장 (.txt)</button>
+        </div>
+    </aside>
+    <button id="ai-reopen-btn" title="AI 튜터 열기">💬</button>
+    </div>
+</body>
+</html>

@@ -1,0 +1,4297 @@
+/* DSEG7 Classic — 7-segment 디스플레이 폰트
+   출처: @fontsource/dseg7@4.5.4 (npm), 원본 keshikan/DSEG (SIL Open Font License)
+   자체 호스팅 (web/assets/fonts/) — CDN 의존 0, 학교 환경 안정성 확보 */
+@font-face {
+    font-family: 'DSEG7 Classic';
+    src: url('../assets/fonts/DSEG7Classic-Bold.woff2') format('woff2');
+    font-weight: bold;
+    font-style: normal;
+    font-display: swap;
+}
+
+/* Boyle's law experiment - layout and styling */
+
+body {
+    margin: 0;
+    padding: 16px;
+    background: #f5f5f5;
+    font-family: system-ui, sans-serif;
+}
+
+#basic-mode {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+}
+
+#main-container {
+    flex: 1;
+    min-width: 0;
+    padding: 0 20px;
+}
+
+#main-container > section {
+    margin-bottom: 20px;
+}
+
+#main-container > section:last-child {
+    margin-bottom: 0;
+}
+
+/* === AI sidebar === */
+.ai-sidebar {
+    flex-basis: 380px;
+    flex-shrink: 0;
+    border: 1px solid #d0d0d0;
+    border-radius: 8px;
+    height: min(720px, calc(100vh - 32px));
+    overflow: hidden;
+    position: sticky;
+    top: 16px;
+    display: flex;
+    flex-direction: column;
+    background: #fafafa;
+    box-sizing: border-box;
+}
+.ai-sidebar .sidebar-header {
+    padding: 12px 16px;
+    border-bottom: 1px solid #e0e0e0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-shrink: 0;
+}
+.ai-sidebar .sidebar-header h2 {
+    margin: 0;
+    font-size: 1.1em;
+}
+.ai-sidebar .sidebar-header #btn-ai-collapse {
+    background: transparent;
+    border: none;
+    font-size: 1.4em;
+    line-height: 1;
+    cursor: pointer;
+    color: #666;
+    padding: 2px 8px;
+}
+.ai-sidebar .sidebar-header #btn-ai-collapse:hover {
+    color: #000;
+}
+.ai-sidebar .sidebar-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+/* === Sidebar: tabs === */
+.ai-sidebar .question-tabs {
+    display: flex;
+    border-bottom: 1px solid #e0e0e0;
+    flex-shrink: 0;
+}
+.ai-sidebar .tab-btn {
+    flex: 1;
+    padding: 10px;
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    cursor: pointer;
+    font-weight: 500;
+    color: #666;
+    transition: color 0.15s, background 0.15s, border-color 0.15s;
+}
+.ai-sidebar .tab-btn:hover {
+    background: #f0f0f0;
+}
+.ai-sidebar .tab-btn.active {
+    color: #6b46c1;
+    border-bottom-color: #6b46c1;
+}
+
+/* === Sidebar: question context preview === */
+.ai-sidebar .question-context {
+    padding: 10px 16px;
+    background: #f5f3ff;
+    border-bottom: 1px solid #e0e0e0;
+    flex-shrink: 0;
+}
+.ai-sidebar .question-context small {
+    color: #888;
+    display: block;
+    margin-bottom: 4px;
+}
+.ai-sidebar .question-snippet {
+    margin: 0;
+    font-size: 0.85em;
+    line-height: 1.4;
+    color: #333;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+/* === Sidebar: conversation scroll area === */
+.ai-sidebar .conversation-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px;
+    min-height: 0;
+}
+.ai-sidebar .empty-state {
+    text-align: center;
+    color: #888;
+    padding: 40px 20px;
+    font-size: 0.9em;
+    line-height: 1.6;
+    margin: 0;
+}
+.ai-sidebar .messages-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+/* === Sidebar: message bubbles === */
+.ai-sidebar .message {
+    display: flex;
+    gap: 8px;
+    max-width: 85%;
+}
+.ai-sidebar .message .avatar {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    flex-shrink: 0;
+}
+.ai-sidebar .message .content {
+    flex: 1;
+    min-width: 0;
+}
+.ai-sidebar .message .bubble {
+    padding: 8px 12px;
+    border-radius: 12px;
+    line-height: 1.5;
+    font-size: 0.9em;
+    word-break: break-word;
+}
+.ai-sidebar .message .bubble p {
+    margin: 0 0 0.5em 0;
+}
+.ai-sidebar .message .bubble p:last-child {
+    margin-bottom: 0;
+}
+.ai-sidebar .message .bubble strong {
+    font-weight: 600;
+}
+
+.ai-sidebar .user-message {
+    align-self: flex-end;
+    flex-direction: row-reverse;
+}
+.ai-sidebar .user-message .avatar {
+    background: #e0e7ff;
+    color: #4338ca;
+}
+.ai-sidebar .user-message .bubble {
+    background: #6b46c1;
+    color: white;
+}
+
+.ai-sidebar .ai-message {
+    align-self: flex-start;
+}
+.ai-sidebar .ai-message .avatar {
+    background: #f3f4f6;
+    color: #4b5563;
+}
+.ai-sidebar .ai-message .bubble {
+    background: #f9fafb;
+    border: 1px solid #e5e7eb;
+    color: #1f2937;
+}
+
+/* === Sidebar: typing indicator === */
+.ai-sidebar .typing-dots {
+    display: flex !important;
+    align-items: center;
+    gap: 4px;
+    min-width: 48px;
+    padding: 10px 14px;
+}
+.ai-sidebar .typing-dots span {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.4;
+    animation: typing-bounce 1.2s infinite ease-in-out;
+}
+.ai-sidebar .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+.ai-sidebar .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes typing-bounce {
+    0%, 80%, 100% { transform: translateY(0); opacity: 0.4; }
+    40%           { transform: translateY(-5px); opacity: 1; }
+}
+
+/* === Sidebar: error bubble === */
+.ai-sidebar .ai-message.is-error .bubble {
+    background: #fff3f3;
+    border-left: 3px solid #e55;
+    color: #a00;
+}
+
+/* === Sidebar: notice bubble (학생 수준 자동 변경 알림 등 — API 로는 보내지 않음) === */
+.ai-sidebar .ai-message.is-notice .bubble {
+    background: #f1f5f9;
+    border-left: 3px solid #64748b;
+    color: #334155;
+    font-size: 0.85em;
+}
+
+/* === Sidebar: tab reset button === */
+.ai-sidebar .tab-reset {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-left: 5px;
+    padding: 1px 3px;
+    border-radius: 3px;
+    font-size: 0.8em;
+    opacity: 0;
+    transition: opacity 0.15s, background 0.15s;
+    vertical-align: middle;
+    line-height: 1;
+}
+.ai-sidebar .tab-btn:hover .tab-reset,
+.ai-sidebar .tab-btn.active .tab-reset {
+    opacity: 0.5;
+}
+.ai-sidebar .tab-reset:hover {
+    opacity: 1 !important;
+    background: rgba(0, 0, 0, 0.1);
+}
+/* ↺ 를 탭 버튼 밖 형제 <button> 으로 둔 마크업 (보일·증기 압력) — 탭 오른쪽 끝에 겹쳐 놓고 키보드 포커스 시 보임.
+   (돌턴은 ↺ 가 탭 안 span 인 옛 마크업 — 위 규칙 그대로) */
+.ai-sidebar .tab-item {
+    flex: 1;
+    display: flex;
+    position: relative;
+    min-width: 0;
+}
+.ai-sidebar .tab-item > .tab-btn {
+    padding-left: 4px;
+    padding-right: 16px;   /* ↺ 자리 */
+    white-space: nowrap;   /* '💬 자유'가 두 줄로 쪼개지지 않게 */
+}
+.ai-sidebar .tab-item > .tab-reset {
+    position: absolute;
+    right: 2px;
+    top: 50%;
+    transform: translateY(-50%);
+    margin-left: 0;
+    border: none;
+    background: transparent;
+    color: #666;
+    font-family: inherit;
+    font-size: 11px;
+    cursor: pointer;
+}
+.ai-sidebar .tab-item:hover > .tab-reset,
+.ai-sidebar .tab-item > .tab-btn.active + .tab-reset {
+    opacity: 0.5;
+}
+.ai-sidebar .tab-item > .tab-reset:focus-visible {
+    opacity: 1;
+    outline: 2px solid #6b46c1;
+    outline-offset: 0;
+}
+
+/* === Analysis: 탐구 보고서 + 대화 내려받기 버튼 행 === */
+.report-btn-wrap {
+    padding: 12px 0 4px;
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+#btn-generate-report {
+    padding: 9px 20px;
+    background: #5c6bc0;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    font-size: 0.92rem;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+#btn-generate-report:hover:not(:disabled) { background: #3f51b5; }
+#btn-generate-report:disabled             { background: #aaa; cursor: not-allowed; }
+#btn-download-conversations {
+    padding: 9px 20px;
+    background: #fff;
+    color: #5c6bc0;
+    border: 1.5px solid #5c6bc0;
+    border-radius: 6px;
+    font-size: 0.92rem;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+#btn-download-conversations:hover { background: #f0f0fa; }
+
+/* === Analysis chart containers (SVG-based) === */
+.analysis-chart {
+    width: 100%;
+}
+.charts-row {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    margin-top: 12px;
+}
+.chart-wrap {
+    flex: 1;
+    min-width: 0;
+}
+@media (max-width: 700px) {
+    .charts-row { flex-direction: column; }
+}
+
+/* === Sidebar: conversation end controls (✓ 마무리 버튼) === */
+.ai-sidebar .conversation-end-controls {
+    padding: 8px 10px;
+    border-top: 1px solid #eee;
+    background: #fafafa;
+    display: flex;
+    justify-content: center;
+    flex-shrink: 0;
+}
+.ai-sidebar .conversation-end-controls[hidden] { display: none; }
+.ai-sidebar #btn-close-q {
+    padding: 6px 14px;
+    background: #4caf50;
+    color: white;
+    border: none;
+    border-radius: 4px;
+    font-size: 0.85em;
+    cursor: pointer;
+    transition: background 0.15s, opacity 0.15s;
+}
+.ai-sidebar #btn-close-q:hover:not(:disabled) { background: #3d8b40; }
+.ai-sidebar #btn-close-q:disabled             { opacity: 0.5; cursor: not-allowed; }
+
+/* Tab "new message" dot — pulsing red indicator when async tab update
+   lands while the student is on a different tab. */
+.ai-sidebar .tab-btn.has-new {
+    position: relative;
+}
+.ai-sidebar .tab-btn.has-new::after {
+    content: "";
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #e53935;
+    box-shadow: 0 0 0 1.5px #fff;
+    animation: pulse-dot 1.5s infinite;
+    pointer-events: none;
+}
+@keyframes pulse-dot {
+    0%, 100% { opacity: 1;   transform: scale(1); }
+    50%      { opacity: 0.6; transform: scale(0.8); }
+}
+
+/* === Sidebar: Q3 question generator === */
+.btn-generate-question {
+    margin-top: 12px;
+    padding: 10px 20px;
+    background: #4a90d9;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    font-size: 0.95rem;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+.btn-generate-question:hover           { background: #357abd; }
+.btn-generate-question:disabled        { background: #aaa; cursor: not-allowed; }
+
+/* === Sidebar: cost warning banner === */
+.cost-warning-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    font-size: 0.85rem;
+    border-radius: 4px;
+    margin: 6px 8px 0;
+    gap: 8px;
+}
+.cost-warning-banner button {
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 0.9rem;
+    opacity: 0.6;
+    flex-shrink: 0;
+}
+.cost-warning-banner button:hover { opacity: 1; }
+.cost-warn-orange { background: #fff3cd; color: #856404; border: 1px solid #ffc107; }
+.cost-warn-red    { background: #f8d7da; color: #842029; border: 1px solid #e55; }
+
+/* === Sidebar: free tab accent === */
+.ai-sidebar .tab-btn-free {
+    border-left: 1px solid #e0e0e0;
+}
+.ai-sidebar .tab-btn-free.active {
+    color: #0891b2;
+    border-bottom-color: #0891b2;
+}
+
+/* === Sidebar: header action buttons === */
+.ai-sidebar .header-actions {
+    display: flex;
+    gap: 4px;
+}
+.ai-sidebar .icon-btn {
+    background: transparent;
+    border: none;
+    font-size: 1.1em;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 4px;
+    color: #666;
+    transition: background 0.15s, color 0.15s;
+}
+.ai-sidebar .icon-btn:hover {
+    background: #f0f0f0;
+    color: #333;
+}
+
+/* === Sidebar: settings panel (collapsible) === */
+.ai-sidebar .settings-panel {
+    overflow: hidden;
+    transition: max-height 0.3s ease, padding 0.3s ease;
+    max-height: 0;
+    padding: 0 16px;
+    background: #fafafa;
+    border-bottom: 1px solid #e0e0e0;
+    flex-shrink: 0;
+}
+.ai-sidebar .settings-panel.open {
+    max-height: 500px;
+    padding: 16px;
+}
+.ai-sidebar .settings-panel label {
+    display: block;
+    font-size: 0.85em;
+    color: #666;
+    margin-bottom: 4px;
+}
+.ai-sidebar .settings-panel input,
+.ai-sidebar .settings-panel select {
+    width: 100%;
+    padding: 6px 8px;
+    font-size: 0.9em;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    box-sizing: border-box;
+}
+.ai-sidebar .settings-panel .options-row {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+.ai-sidebar .settings-panel .options-row label {
+    flex: 1;
+}
+.ai-sidebar .settings-panel .usage-display {
+    font-size: 0.8em;
+    color: #555;
+    padding-top: 8px;
+    border-top: 1px solid #e0e0e0;
+}
+.ai-sidebar .settings-panel .usage-display span {
+    font-weight: 600;
+    color: #333;
+}
+
+/* === Sidebar: disabled tabs + hint toast === */
+.ai-sidebar .tab-btn[aria-disabled="true"] {
+    color: #ccc;
+    cursor: not-allowed;
+}
+.ai-sidebar .tab-btn[aria-disabled="true"]:hover {
+    background: transparent;
+}
+.ai-sidebar .tab-disabled-hint {
+    padding: 6px 12px;
+    background: #fee2e2;
+    color: #991b1b;
+    font-size: 0.8em;
+    border-bottom: 1px solid #fca5a5;
+    animation: fadeIn 0.2s;
+    flex-shrink: 0;
+}
+/* 같은 안내 줄의 정보용 (응답 대기 중 전송·대화 저장 시작) */
+.ai-sidebar .tab-disabled-hint.is-info {
+    background: #eff6ff;
+    color: #1e3a8a;
+    border-top: 1px solid #bfdbfe;
+    border-bottom: 1px solid #bfdbfe;
+    word-break: break-all;
+}
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+/* === Sidebar: Q1-Q3 empty state (prompt + question box) === */
+.ai-sidebar .prompt-question {
+    margin-bottom: 12px;
+    color: #444;
+}
+.ai-sidebar .question-full {
+    padding: 12px;
+    background: #f5f3ff;
+    border-left: 3px solid #6b46c1;
+    border-radius: 4px;
+    font-size: 0.85em;
+    text-align: left;
+    color: #4c1d95;
+    line-height: 1.5;
+}
+
+/* === Sidebar: [💾 대화 저장] (tutor.js createTutor 가 #btn-save-conversation 연결) === */
+.ai-sidebar .tutor-save-row {
+    padding: 0 10px 10px;
+    background: white;
+    flex-shrink: 0;
+}
+.ai-sidebar #btn-save-conversation {
+    width: 100%;
+    padding: 6px 10px;
+    border: 1px solid #c4b5fd;
+    border-radius: 6px;
+    background: #f5f3ff;
+    color: #4c1d95;
+    font-size: 0.85em;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+.ai-sidebar #btn-save-conversation:hover {
+    background: #ede9fe;
+}
+
+/* === Sidebar: message input area === */
+.ai-sidebar .message-input-area {
+    display: flex;
+    gap: 6px;
+    padding: 10px;
+    border-top: 1px solid #e0e0e0;
+    background: white;
+    flex-shrink: 0;
+}
+.ai-sidebar .message-input-area textarea {
+    flex: 1;
+    min-width: 0;
+    resize: none;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 0.9em;
+    font-family: inherit;
+    outline: none;
+    transition: border-color 0.15s;
+    box-sizing: border-box;
+}
+.ai-sidebar .message-input-area textarea:focus {
+    border-color: #6b46c1;
+}
+.ai-sidebar .message-input-area textarea:disabled {
+    background: #f5f5f5;
+    color: #999;
+}
+.ai-sidebar #btn-send-message {
+    width: 36px;
+    height: 36px;
+    align-self: flex-end;
+    flex-shrink: 0;
+    background: #6b46c1;
+    color: white;
+    border: none;
+    border-radius: 50%;
+    font-size: 1.1em;
+    cursor: pointer;
+    transition: background 0.15s, opacity 0.15s;
+}
+.ai-sidebar #btn-send-message:hover:not(:disabled) {
+    background: #5b3aa5;
+}
+.ai-sidebar #btn-send-message:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+}
+
+body.sidebar-collapsed #ai-sidebar {
+    display: none;
+}
+
+#main-container canvas {
+    display: block;
+}
+
+/* Section 1: Controls */
+#section-controls {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    padding: 14px 20px;
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+#section-controls .control-row {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+}
+
+#dev-pressure-slider {
+    font-family: system-ui, sans-serif;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: #333;
+    flex: 0 0 420px;
+}
+
+#dev-pressure-slider label {
+    color: #666;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+#dev-pressure-slider .slider-wrap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+#dev-pressure-slider input[type="range"] {
+    width: 100%;
+    min-width: 200px;
+    accent-color: #888;
+    cursor: pointer;
+}
+
+#dev-pressure-slider .range-hint {
+    font-size: 10px;
+    color: #999;
+    text-align: center;
+}
+
+#dev-pressure-slider .dev-pressure-value {
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+    font-size: 13px;
+    color: #222;
+    min-width: 80px;
+    text-align: right;
+}
+
+#current-reading-block {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-size: 14px;
+}
+
+#current-reading-block .reading-group {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+}
+
+#current-reading-block .reading-label {
+    color: #666;
+}
+
+#current-reading-block .reading-value {
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+    color: #222;
+    min-width: 60px;
+    text-align: right;
+    font-size: 16px;
+    font-weight: 500;
+}
+
+#current-reading-block .reading-input {
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+    font-size: 15px;
+    width: 70px;
+    padding: 4px 6px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    text-align: right;
+}
+
+#current-reading-block .reading-unit {
+    color: #888;
+    font-size: 11px;
+}
+
+#current-reading-block #btn-record {
+    padding: 8px 18px;
+    font-size: 14px;
+    background: #f5f5f5;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    cursor: pointer;
+    color: #333;
+    font-family: system-ui, sans-serif;
+}
+
+#current-reading-block #btn-record:hover {
+    background: #eaeaea;
+}
+
+#current-reading-block #btn-record:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+#current-reading-block #btn-record:disabled:hover {
+    background: #f5f5f5;
+}
+
+.stab-countdown {
+    font-size: 0.8rem;
+    margin-left: 8px;
+    vertical-align: middle;
+    display: inline-block;
+    min-width: 130px;
+    white-space: nowrap;
+    overflow: hidden;
+}
+/* 보일 [기록] 옆 안내 — 흰 배경에서 4.5:1 이상 (WCAG AA; 이전 #e67e22 2.9:1·#27ae60) */
+.stab-waiting {
+    color: #b45309;
+}
+.stab-ready {
+    color: #15803d;
+}
+
+/* Section 2: Simulation canvas */
+#section-canvas {
+    display: flex;
+    justify-content: center;
+    padding: 10px;
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+/* Section 3: Histogram + Info panel */
+#section-visuals {
+    display: flex;
+    gap: 20px;
+}
+
+#histogram-area {
+    flex: 6;
+    padding: 10px;
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+}
+
+.hist-toggles {
+    align-self: flex-start;
+    padding-left: 8px;
+    display: flex;
+    gap: 14px;
+    font-size: 11px;
+    color: #555;
+}
+
+.hist-toggles label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+    user-select: none;
+}
+
+.hist-toggles input[type="checkbox"] {
+    cursor: pointer;
+}
+
+#info-panel-area {
+    flex: 4;
+    display: flex;
+}
+
+.info-panel-styled {
+    padding: 20px;
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    font-family: system-ui, sans-serif;
+    color: #333;
+    box-sizing: border-box;
+    flex: 1;
+}
+
+.info-panel-styled .info-section + .info-section {
+    margin-top: 14px;
+}
+
+.info-panel-styled .info-section-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: #888;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 8px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid #e5e5e5;
+}
+
+.info-panel-styled .info-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 4px 0;
+    font-size: 14px;
+}
+
+.info-panel-styled .info-label {
+    color: #666;
+}
+
+.info-panel-styled .info-value {
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+    color: #222;
+    font-weight: 500;
+    min-width: 90px;
+    text-align: right;
+}
+
+.info-panel-styled .info-unit {
+    color: #888;
+    font-size: 11px;
+    font-weight: 400;
+    margin-left: 3px;
+}
+
+/* Section 4: Measurement table + PV plot */
+/* Measurements row: three equal-footprint cards with generous breathing room.
+   Outer section is a transparent flex container; each child is its own card. */
+#section-measurements {
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+    border-radius: 0;
+    display: flex;
+    gap: 24px;
+}
+
+#section-measurements #measurement-panel,
+#section-measurements #pv-plot-area,
+#section-measurements #invv-plot-area {
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+#section-measurements #measurement-panel {
+    flex: 4;
+    padding: 16px 20px;
+}
+#section-measurements #pv-plot-area,
+#section-measurements #invv-plot-area {
+    flex: 3;
+    padding: 10px 12px;
+}
+
+/* Table empty-state cell (shows "측정점을 2개 이상 기록하세요" when no rows). */
+#measurement-panel table {
+    table-layout: auto;
+}
+#measurement-panel .summary {
+    text-align: center;
+}
+
+#measurement-panel {
+    font-family: system-ui, sans-serif;
+    color: #333;
+    font-size: 13px;
+}
+
+#measurement-panel .section-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+}
+
+#measurement-panel .section-head .section-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: #888;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+#measurement-panel .section-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+#measurement-panel .section-actions button {
+    padding: 6px 14px;
+    font-size: 12px;
+    background: #f5f5f5;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    cursor: pointer;
+    color: #555;
+    font-family: inherit;
+}
+
+#measurement-panel .section-actions button:hover {
+    background: #eaeaea;
+}
+
+#measurement-panel .section-actions button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+#measurement-panel .section-actions button:disabled:hover {
+    background: #f5f5f5;
+}
+
+#measurement-panel table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 12px;
+}
+
+#measurement-panel th {
+    text-align: left;
+    padding: 6px 8px;
+    border-bottom: 1px solid #e5e5e5;
+    color: #888;
+    font-weight: 600;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+#measurement-panel th.num-col, #measurement-panel td.num {
+    text-align: right;
+}
+
+#measurement-panel td {
+    padding: 5px 8px;
+    border-bottom: 1px solid #f0f0f0;
+}
+
+#measurement-panel td.num {
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+}
+
+#measurement-panel td.pv {
+    background: #fbf9ec;
+    font-weight: 500;
+}
+
+#measurement-panel .btn-delete {
+    padding: 2px 8px;
+    background: transparent;
+    border: none;
+    color: #999;
+    cursor: pointer;
+    font-size: 14px;
+    line-height: 1;
+}
+
+#measurement-panel .btn-delete:hover {
+    color: #c04040;
+    background: transparent;
+}
+
+#measurement-panel .summary {
+    padding: 10px 14px;
+    background: #f8f8f8;
+    border-radius: 4px;
+    color: #555;
+}
+
+#measurement-panel .summary strong {
+    color: #222;
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+    font-weight: 500;
+    margin: 0 2px;
+}
+
+#pv-plot-area .plot-toggles,
+#invv-plot-area .plot-toggles {
+    display: flex;
+    gap: 12px;
+    font-size: 12px;
+    color: #555;
+    flex-wrap: wrap;
+}
+
+#pv-plot-area .plot-toggles label,
+#invv-plot-area .plot-toggles label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    user-select: none;
+}
+
+#pv-plot-area .plot-toggles input[type="checkbox"],
+#invv-plot-area .plot-toggles input[type="checkbox"] {
+    cursor: pointer;
+}
+
+#pv-plot-area .plot-toggles input[type="checkbox"]:disabled,
+#invv-plot-area .plot-toggles input[type="checkbox"]:disabled {
+    cursor: not-allowed;
+}
+
+#pv-plot-area .plot-toggles label:has(input:disabled),
+#invv-plot-area .plot-toggles label:has(input:disabled) {
+    color: #aaa;
+    cursor: not-allowed;
+}
+
+/* Canvas-wrap takes the remaining vertical space in the card and centres the
+   canvas on both axes. Canvas itself is capped at 100% of wrap so narrow
+   containers shrink it; on wider containers it sits at its native 380 px
+   with symmetric whitespace left and right. */
+#pv-plot-canvas-wrap,
+#invv-plot-canvas-wrap {
+    flex: 1;
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+#pv-plot-canvas-wrap canvas,
+#invv-plot-canvas-wrap canvas {
+    max-width: 100%;
+    /* p5 가 canvas 에 inline style height(px) 를 써서 height:auto 가 무시되고 폭만 줄어
+       그래프가 찌그러졌음 → !important 로 비율 유지 (vapor 캔버스와 동일 처리) */
+    height: auto !important;
+    display: block;
+}
+
+@media (max-width: 900px) {
+    #section-measurements {
+        flex-direction: column;
+    }
+}
+
+#temperature-control {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-family: system-ui, sans-serif;
+    font-size: 14px;
+    color: #333;
+    flex: 1;
+}
+
+#temperature-control .temp-label {
+    color: #666;
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+#temperature-control .temp-presets {
+    display: flex;
+    gap: 6px;
+}
+
+#temperature-control .temp-presets button,
+#temperature-control .temp-custom button {
+    padding: 4px 10px;
+    font-size: 13px;
+    background: #f5f5f5;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    cursor: pointer;
+    color: #333;
+    font-family: inherit;
+}
+
+#temperature-control .temp-presets button {
+    min-width: 48px;
+}
+
+#temperature-control .temp-presets button:hover,
+#temperature-control .temp-custom button:hover {
+    background: #eaeaea;
+}
+
+#temperature-control .temp-presets button.active {
+    background: #e8f0ff;
+    border-color: #6090d0;
+    color: #2050c0;
+}
+
+#temperature-control .temp-custom {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+}
+
+#temperature-control .temp-custom input {
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+    font-size: 13px;
+    width: 80px;
+    padding: 4px 6px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    text-align: right;
+}
+
+#temperature-control .temp-custom input.invalid {
+    border-color: #d04040;
+}
+
+#temperature-control .temp-custom button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+#temperature-control .temp-current {
+    font-size: 13px;
+    color: #666;
+    min-width: 120px;
+    text-align: right;
+}
+
+#temperature-control .temp-current strong {
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+    color: #222;
+    font-weight: 500;
+}
+
+#temperature-control .temp-feedback {
+    font-size: 12px;
+    color: #2050c0;
+    min-width: 180px;
+    visibility: hidden;
+}
+
+#temperature-control .temp-feedback.visible {
+    visibility: visible;
+}
+
+.hidden {
+    display: none;
+}
+
+/* === Sensor panel === */
+#sensor-panel {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 12px;
+    background: #f4f6fa;
+    border: 1px solid #d7dde8;
+    border-radius: 6px;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+}
+#sensor-mode-toggle button {
+    padding: 6px 12px;
+    border: 1px solid #cfd6e4;
+    background: #fff;
+    cursor: pointer;
+    border-radius: 4px;
+    font-size: 0.9rem;
+}
+#sensor-mode-toggle button.active {
+    background: #2e3650;
+    color: #fff;
+    border-color: #2e3650;
+}
+#sensor-mode-toggle button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+#sensor-real-controls,
+#sensor-ws-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+#sensor-real-controls button,
+#sensor-ws-controls button {
+    padding: 6px 10px;
+    font-size: 0.88rem;
+    cursor: pointer;
+}
+#sensor-real-controls button:disabled,
+#sensor-ws-controls button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+#serial-status,
+#ws-status {
+    font-size: 0.85rem;
+    font-weight: 500;
+}
+#ws-sensor-label {
+    font-size: 0.8rem;
+    color: #555;
+}
+.status-connected    { color: #27ae60; }
+.status-disconnected { color: #c0392b; }
+.status-error        { color: #e67e22; }
+.status-connecting   { color: #7f8ba5; }
+/* 보일 센서 패널(#f4f6fa) 연결 상태 글자 대비 4.5:1 이상 (이전 2.6–3.2:1) */
+body[data-page="boyle"] .status-connected  { color: #15803d; }
+body[data-page="boyle"] .status-error      { color: #b45309; }
+body[data-page="boyle"] .status-connecting { color: #475569; }
+.volume-reminder {
+    margin: 4px 0 8px;
+    padding: 8px 12px;
+    background: #fff3cd;
+    border-left: 4px solid #ffc107;
+    border-radius: 4px;
+    font-size: 0.9rem;
+    color: #856404;
+}
+#serial-sensor-label {
+    font-size: 0.8rem;
+    color: #555;
+}
+.sensor-error {
+    width: 100%;
+    color: #c0392b;
+    font-size: 0.8rem;
+}
+/* 보일: 센서 연결을 지원하지 않는 브라우저 안내 (비활성 버튼의 툴팁 대신 화면에 표시) */
+.sensor-note {
+    width: 100%;
+    color: #475569;
+    font-size: 0.85rem;
+}
+/* 보일 센서 모드 압력 경고 (처음 부피의 절반·센서 상한 근접) */
+.sensor-warning {
+    width: 100%;
+    padding: 6px 10px;
+    border-left: 3px solid #d97706;
+    background: #fffbeb;
+    color: #92400e;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+.sensor-warning.is-severe {
+    border-left-color: #dc2626;
+    background: #fef2f2;
+    color: #991b1b;
+}
+
+#section-analysis {
+    padding: 20px 24px;
+    background: #f3f9ff;
+    border: 1px solid #c8dff0;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+    font-family: system-ui, sans-serif;
+    color: #333;
+}
+
+#section-analysis h2 {
+    font-size: 18px;
+    font-weight: 600;
+    color: #2050c0;
+    margin: 0 0 16px 0;
+}
+
+#section-analysis h3 {
+    font-size: 12px;
+    font-weight: 600;
+    color: #555;
+    margin: 0 0 10px 0;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+#section-analysis .analysis-summary,
+#section-analysis .analysis-verification {
+    margin-bottom: 20px;
+}
+
+#section-analysis dl {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 6px 20px;
+    font-size: 13px;
+    margin: 0;
+}
+
+#section-analysis dt {
+    color: #666;
+}
+
+#section-analysis dd {
+    margin: 0;
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+    color: #222;
+    font-weight: 500;
+}
+
+#section-analysis .verdict {
+    font-size: 14px;
+    padding: 10px 14px;
+    border-radius: 6px;
+    margin: 0;
+    line-height: 1.4;
+}
+
+#section-analysis .verdict.good {
+    background: #e8f5e8;
+    border: 1px solid #a0d0a0;
+    color: #206020;
+}
+
+#section-analysis .verdict.warn {
+    background: #fff5e0;
+    border: 1px solid #e0c080;
+    color: #805020;
+}
+
+#section-analysis .verdict.bad {
+    background: #fce8e8;
+    border: 1px solid #e0a0a0;
+    color: #802020;
+}
+
+/* AI 튜터 재열기 버튼 */
+#ai-reopen-btn {
+  display: none;
+  position: fixed;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 9999;
+  background: #1e2433;
+  color: #cdd6f4;
+  border: 1px solid #2e3650;
+  border-right: none;
+  border-radius: 8px 0 0 8px;
+  padding: 12px 8px;
+  font-size: 18px;
+  cursor: pointer;
+  writing-mode: vertical-rl;
+}
+#ai-reopen-btn:hover {
+  background: #2e3650;
+}
+body.sidebar-collapsed #ai-reopen-btn {
+  display: block;
+}
+
+/* Advanced-mode sidebar — scoped collapse class so it's independent of basic's. */
+#advanced-mode {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+}
+#advanced-mode > #adv-main-container {
+    flex: 1;
+    min-width: 0;
+}
+#advanced-mode > #adv-ai-sidebar {
+    flex-basis: 380px;
+    flex-shrink: 0;
+}
+body.adv-sidebar-collapsed #adv-ai-sidebar {
+    display: none;
+}
+#adv-ai-reopen-btn {
+    display: none;
+    position: fixed;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 9999;
+    background: #1e2433;
+    color: #cdd6f4;
+    border: 1px solid #2e3650;
+    border-right: none;
+    border-radius: 8px 0 0 8px;
+    padding: 12px 8px;
+    font-size: 18px;
+    cursor: pointer;
+    writing-mode: vertical-rl;
+}
+#adv-ai-reopen-btn:hover {
+    background: #2e3650;
+}
+body.adv-sidebar-collapsed #adv-ai-reopen-btn {
+    display: block;
+}
+
+/* ============================================================
+   Advanced-mode tabs + pane. All additive; no basic-mode styles
+   are overridden except `body`, which had to lose its flex so
+   mode-tabs can stack above the basic-mode layout.
+   ============================================================ */
+
+/* --- Advanced-mode layout — mirrors basic-mode structure --- */
+#adv-main-container {
+    padding: 0 20px;
+    font-family: system-ui, sans-serif;
+    color: #333;
+    width: 100%;
+    box-sizing: border-box;
+}
+#adv-main-container > section {
+    margin-bottom: 20px;
+}
+#adv-main-container > section:last-child {
+    margin-bottom: 0;
+}
+
+#adv-section-controls {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    padding: 14px 20px;
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+#adv-section-controls .control-row {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+}
+
+/* Temperature controls — same visual language as basic #temperature-control */
+.adv-control-row-temperature {
+    font-size: 14px;
+    color: #333;
+    flex-wrap: wrap;
+}
+.adv-control-row-temperature .adv-temp-label {
+    color: #666;
+    font-weight: 500;
+    white-space: nowrap;
+}
+.adv-control-row-temperature .adv-temp-presets {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+.adv-control-row-temperature .adv-temp-presets button,
+.adv-control-row-temperature .adv-temp-custom button {
+    padding: 4px 10px;
+    font-size: 13px;
+    background: #f5f5f5;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    cursor: pointer;
+    color: #333;
+    font-family: inherit;
+}
+.adv-control-row-temperature .adv-temp-presets button {
+    min-width: 56px;
+}
+.adv-control-row-temperature .adv-temp-presets button:hover,
+.adv-control-row-temperature .adv-temp-custom button:hover:not(:disabled) {
+    background: #eaeaea;
+}
+.adv-control-row-temperature .adv-temp-presets button.active {
+    background: #e8f0ff;
+    border-color: #6090d0;
+    color: #2050c0;
+}
+.adv-control-row-temperature .adv-temp-custom {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+}
+.adv-control-row-temperature .adv-temp-custom input {
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+    font-size: 13px;
+    width: 80px;
+    padding: 4px 6px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    text-align: right;
+}
+.adv-control-row-temperature .adv-temp-custom input.invalid {
+    border-color: #d04040;
+}
+.adv-control-row-temperature .adv-temp-custom button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+.adv-control-row-temperature .adv-temp-current {
+    font-size: 13px;
+    color: #666;
+}
+.adv-control-row-temperature .adv-temp-current strong {
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+    color: #222;
+    font-weight: 500;
+}
+
+/* Actuator row — volume + pressure + particle + gas + record on a single
+   compact line, with vertical dividers between logical groups. */
+.adv-control-row-actuators {
+    flex-wrap: wrap;
+    gap: 14px;
+}
+.adv-control-row-actuators > * + * {
+    padding-left: 14px;
+    border-left: 1px solid #e5e5e5;
+}
+.adv-control-row-actuators #adv-btn-record {
+    border-left: none;
+    padding-left: 18px;
+}
+#adv-volume-slider-wrap,
+#adv-particle-slider-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    color: #333;
+    flex: 0 0 auto;
+}
+#adv-volume-slider-wrap label,
+#adv-particle-slider-wrap label,
+#adv-gas-select-wrap label {
+    color: #666;
+    font-weight: 500;
+    white-space: nowrap;
+}
+.adv-slider-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 150px;
+}
+.adv-slider-wrap input[type="range"] {
+    width: 100%;
+    accent-color: #6090d0;
+    cursor: pointer;
+}
+.adv-range-hint {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    color: #999;
+}
+.adv-slider-value {
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+    font-size: 13px;
+    color: #222;
+    min-width: 58px;
+    text-align: right;
+}
+#adv-gas-select-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 auto;
+}
+#adv-gas-select {
+    font-family: inherit;
+    font-size: 14px;
+    padding: 4px 10px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    background: white;
+    cursor: pointer;
+}
+
+/* Canvas row — main simulation on the left, single-particle tracker on
+   the right. Canvases are created at native 900×360; CSS scales them down
+   to fit the container via flex ratios (7 : 3). Main stays dominant; the
+   tracker is ~43% the width of main but keeps the same aspect ratio. */
+/* Canvas row — matches the basic #section-canvas pattern exactly: flex
+   container with justify-content:center, no canvas size overrides. Each
+   canvas displays at its native p5 resolution (main 1000×360, tracker
+   400×144 with internal p.scale). */
+#adv-section-canvas {
+    display: flex;
+    justify-content: center;
+    gap: 24px;
+    align-items: stretch;
+    padding: 10px;
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+#adv-sim-canvas-container,
+#adv-tracker-canvas-container {
+    flex: 0 0 auto;
+    line-height: 0;
+}
+
+/* Tracker column: canvas on top, speed gauge below. */
+#adv-tracker-column {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex: 0 0 auto;
+}
+
+#adv-tracker-gauge {
+    background: #f6f7f9;
+    border: 1px solid #e1e4ea;
+    border-radius: 6px;
+    padding: 10px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    font-family: system-ui, sans-serif;
+    line-height: 1.3;
+    /* With parent column aligned to the main sim's 360px height, the gauge
+       sits at its natural size in the middle of the leftover vertical space
+       below the tracker canvas (margin-top:auto + margin-bottom:auto
+       distributes the free height equally above and below). */
+    margin-top: auto;
+    margin-bottom: auto;
+}
+.adv-gauge-label {
+    font-size: 11px;
+    font-weight: 500;
+    color: #666;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+.adv-gauge-bar-track {
+    position: relative;
+    height: 12px;
+    background: #dcdfe5;
+    border-radius: 6px;
+    overflow: visible;
+}
+#adv-gauge-bar-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 0%;
+    background: hsl(240, 60%, 55%);
+    border-radius: 6px;
+    transition: width 0.12s linear, background-color 0.12s linear;
+}
+#adv-gauge-mean-mark {
+    position: absolute;
+    top: -3px;
+    bottom: -3px;
+    left: 0;
+    width: 2px;
+    background: #222;
+    transform: translateX(-1px);
+    transition: left 0.12s linear;
+}
+.adv-gauge-stats {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: #666;
+}
+.adv-gauge-stats strong {
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+    color: #222;
+    font-weight: 500;
+    margin: 0 2px;
+}
+
+/* Pressure readout next to volume slider (row 2) */
+#adv-pressure-wrap {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    font-size: 14px;
+    flex: 0 0 auto;
+}
+#adv-pressure-wrap .adv-pressure-label {
+    color: #666;
+}
+#adv-pressure-wrap #adv-pressure-value {
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+    color: #2050c0;
+    font-size: 15px;
+    min-width: 92px;
+}
+
+/* Record button — sits at the far right of the actuators row, accent-coloured
+   so it reads as the primary action on the control bar. */
+.adv-control-row-actuators #adv-btn-record {
+    padding: 7px 18px;
+    font-size: 14px;
+    font-weight: 500;
+    background: #e8f0ff;
+    border: 1px solid #6090d0;
+    border-radius: 4px;
+    cursor: pointer;
+    color: #2050c0;
+    font-family: system-ui, sans-serif;
+    white-space: nowrap;
+}
+.adv-control-row-actuators #adv-btn-record:hover {
+    background: #d7e4ff;
+}
+/* Horizontal layout identical to basic #section-visuals:
+   histogram on the left (flex:6), info panel on the right (flex:4). */
+#adv-section-visuals {
+    display: flex;
+    gap: 20px;
+}
+#adv-histogram-area {
+    flex: 6;
+    padding: 10px;
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+}
+.adv-hist-header {
+    font-size: 16px;
+    font-weight: 500;
+    color: #333;
+    padding: 2px 0;
+}
+.adv-hist-header strong {
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+    color: #2050c0;
+    font-size: 18px;
+    font-weight: 600;
+    margin: 0 2px;
+}
+#adv-info-panel-area {
+    flex: 4;
+    display: flex;
+}
+
+/* Measurements section — mirrors basic #section-measurements visual language. */
+#adv-section-measurements {
+    padding: 16px 20px;
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    display: flex;
+    gap: 20px;
+}
+#adv-section-measurements #adv-measurement-panel {
+    flex: 6;
+    font-family: system-ui, sans-serif;
+    color: #333;
+    font-size: 13px;
+}
+#adv-section-measurements #adv-pvnt-plot-area {
+    flex: 4;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+#adv-measurement-panel .section-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+}
+#adv-measurement-panel .section-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: #888;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+#adv-measurement-panel .section-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+#adv-measurement-panel .section-actions button {
+    padding: 6px 14px;
+    font-size: 12px;
+    background: #f5f5f5;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    cursor: pointer;
+    color: #555;
+    font-family: inherit;
+}
+#adv-measurement-panel .section-actions button:hover:not(:disabled) {
+    background: #eaeaea;
+}
+#adv-measurement-panel .section-actions button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+#adv-measurement-panel table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 12px;
+}
+#adv-measurement-panel th {
+    text-align: left;
+    padding: 6px 8px;
+    border-bottom: 1px solid #e5e5e5;
+    color: #888;
+    font-weight: 600;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+#adv-measurement-panel th.num-col, #adv-measurement-panel td.num {
+    text-align: right;
+}
+#adv-measurement-panel td {
+    padding: 5px 8px;
+    border-bottom: 1px solid #f0f0f0;
+}
+#adv-measurement-panel td.num {
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+}
+#adv-measurement-panel td.pvnt {
+    background: #fbf9ec;
+    font-weight: 500;
+}
+#adv-measurement-panel .btn-delete {
+    padding: 2px 8px;
+    background: transparent;
+    border: none;
+    color: #999;
+    cursor: pointer;
+    font-size: 14px;
+    line-height: 1;
+}
+#adv-measurement-panel .btn-delete:hover {
+    color: #c04040;
+}
+#adv-measurement-panel .summary {
+    padding: 10px 14px;
+    background: #f8f8f8;
+    border-radius: 4px;
+    color: #555;
+}
+#adv-measurement-panel .summary strong {
+    color: #222;
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+    font-weight: 500;
+    margin: 0 2px;
+}
+#adv-pvnt-plot-area .plot-toggles {
+    display: flex;
+    gap: 16px;
+    font-size: 12px;
+    color: #666;
+}
+#adv-pvnt-plot-area .plot-toggles label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+}
+#adv-pvnt-plot-wrap {
+    flex: 1;
+    background: #fcfcfc;
+    border: 1px solid #eee;
+    border-radius: 4px;
+    padding: 6px;
+}
+#adv-pvnt-plot-wrap svg {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.hidden {
+    display: none !important;
+}
+
+/* ============================================================
+   Responsive Step 1 — AI sidebar overlay mode on narrow viewports.
+   fixup 17d (Phase 6.1-b finalization): 1599 → 1199 축소.
+   본질 발견: 기존 1599 룰이 boyle/particles/vapor 모든 가림 문제 원인.
+   ≥1200 viewport 에서 flex 자동 축소 (적응형 정공법) 활성,
+   <1200 fixed overlay 보존 (좁은 폭 canvas 시각 보존, 1599 룰 의도 절반 유지).
+   vapor.html flex 부모 (#vapor-page-wrap) 신설로 vapor 도 자동 축소 정합.
+   dalton 은 별도 grid layout 보유, 본 룰 영향 X (별도 룰).
+   ============================================================ */
+@media (max-width: 1199px) {
+    #ai-sidebar,
+    #adv-ai-sidebar {
+        position: fixed;
+        top: 74px;
+        bottom: auto;
+        right: 0;
+        max-height: calc(100vh - 106px);
+        width: 380px;
+        z-index: 1000;
+        box-shadow: -4px 0 12px rgba(0, 0, 0, 0.1);
+        overflow: hidden;
+        transform: translateX(0);
+        transition: transform 0.3s ease;
+    }
+
+    /* Override the base rules' `display: none` so the element stays
+       rendered and the transform can animate the slide-out.
+       pointer-events disabled while off-screen so it can't intercept
+       clicks on the main content. */
+    body.sidebar-collapsed #ai-sidebar,
+    body.adv-sidebar-collapsed #adv-ai-sidebar {
+        display: flex;
+        transform: translateX(100%);
+        pointer-events: none;
+    }
+}
+
+/* ============================================================
+   Responsive Step 2a — Advanced tab tracker column stacks below
+   the main canvas on narrow viewports. Breakpoint (1919px) is
+   higher than the sidebar overlay breakpoint (1599px) to cover
+   the 1600–1911 dead zone where the overlay hasn't triggered
+   yet but the tracker row (1000 + 24 + 400 px) overflows the
+   container card.
+   ============================================================ */
+@media (max-width: 1919px) {
+    #adv-section-canvas {
+        flex-direction: column;
+        gap: 16px;
+    }
+    #adv-tracker-column {
+        align-self: center;
+    }
+}
+
+/* ============================================================
+   Responsive Step 2b — CSS-scale the p5 canvases when they can
+   no longer fit their parents at native resolution. The canvas
+   bitmap stays at its createCanvas() value (1000×360 etc.) —
+   only the display size shrinks, so world coordinates and the
+   physics simulation are unaffected. height:auto preserves the
+   aspect ratio.
+   fixup 17d: 1279 → 1599 확장. 1599 overlay 룰 → 1199 축소 후
+   1200~1599 범위 flex 자동 축소 활성, 캔버스 max-width:100% 정합 필수.
+   (vapor 캔버스는 별도 룰 body[data-page="vapor"] .vapor-canvas-container canvas 로 모든 폭 max-width:100% 이미 적용됨)
+   ============================================================ */
+@media (max-width: 1599px) {
+    #section-canvas canvas,
+    #histogram-area canvas,
+    #adv-sim-canvas-container canvas,
+    #adv-tracker-canvas-container canvas,
+    #adv-histogram-area canvas {
+        max-width: 100%;
+        /* p5 inline height 무력화 — 폭만 줄어 입자가 타원으로 찌그러지던 문제 */
+        height: auto !important;
+    }
+    /* 보일 상단 컨트롤 줄: 고정 폭 자식들이 줄바꿈 없이 넘쳐 튜터 사이드바 아래로
+       [기록] 버튼이 가려지거나(1200~1279px) 가로 스크롤이 생겼음(1024px) */
+    #section-controls .control-row {
+        flex-wrap: wrap;
+        row-gap: 12px;
+    }
+}
+
+/* ============================================================
+   Responsive Step 2c — Visual rows (histogram+info, measurement+
+   graphs) fold into vertical stacks when horizontal space runs
+   out entirely. An existing `@media (max-width: 900px)` already
+   stacks #section-measurements; this rule raises that breakpoint
+   to 1023px and adds the #adv- counterparts.
+   ============================================================ */
+@media (max-width: 1023px) {
+    #section-visuals,
+    #adv-section-visuals,
+    #section-measurements,
+    #adv-section-measurements {
+        flex-direction: column;
+    }
+}
+
+/* ============================================================
+   Playback controls — slowmo (0.25x / 0.5x / 1x) + pause.
+   Added as a 3rd row in #section-controls / #adv-section-controls.
+   Separated from the actuator/temperature rows with a subtle top
+   border to signal "meta control" (affects time itself, not the
+   experiment state).
+   ============================================================ */
+.control-row-playback,
+.adv-control-row-playback {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding-top: 8px;
+    margin-top: 8px;
+    border-top: 1px solid #e0e0e0;
+}
+
+.playback-label {
+    font-size: 13px;
+    color: #666;
+    margin-right: 4px;
+}
+
+.playback-btn-group {
+    display: inline-flex;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    overflow: hidden;
+}
+
+.playback-btn-group .playback-btn {
+    border: none;
+    padding: 6px 12px;
+    background: #f5f5f5;
+    cursor: pointer;
+    font-size: 13px;
+    font-family: inherit;
+    color: #333;
+    transition: background 0.15s;
+}
+
+.playback-btn-group .playback-btn:not(:last-child) {
+    border-right: 1px solid #ccc;
+}
+
+.playback-btn-group .playback-btn:hover {
+    background: #e8e8e8;
+}
+
+.playback-btn-group .playback-btn.active {
+    background: #4a7de8;
+    color: white;
+}
+
+.pause-btn {
+    padding: 6px 14px;
+    background: #f5f5f5;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 14px;
+    font-family: inherit;
+    color: #333;
+    transition: background 0.15s;
+}
+
+.pause-btn:hover {
+    background: #e8e8e8;
+}
+
+.pause-btn.active {
+    background: #e8743c;
+    color: white;
+}
+
+/* =========================
+ * Page navigation — 실험 페이지 상단(boyle.html 등) 의 홈 복귀 네비
+ * ========================= */
+/* fixup 17f — 4 페이지 헤더 통일 (CAST prefix + Phase/fixup 표시).
+   .page-nav 에 flex 추가 + .page-title h1 신설 (boyle/particles/dalton/vapor 통합).
+   .dalton-nav / .dalton-page-title 룰 폐기 (page-nav 통합). dalton-page-utilities 보존.
+   개발용 in-progress 표시 — 완료 시 h1 한 줄 제거 가능. */
+.page-nav {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 10px 20px;
+    border-bottom: 1px solid #cfd6e4;
+    background: #e8f0fe;
+    margin-bottom: 12px;
+}
+
+.page-title {
+    flex: 1;
+    margin: 0;
+    font-size: 1.2rem;
+    font-weight: 500;
+    color: #1e293b;
+}
+
+.nav-home {
+    display: inline-block;
+    padding: 8px 16px;
+    background: white;
+    color: #2e7cf6;
+    border: 1px solid #2e7cf6;
+    text-decoration: none;
+    font-size: 0.95rem;
+    font-weight: 500;
+    border-radius: 6px;
+    transition: background 0.15s, color 0.15s;
+}
+
+.nav-home:hover {
+    background: #2e7cf6;
+    color: white;
+    text-decoration: none;
+}
+
+/* =========================
+ * API 키 안내 — 실험 페이지(boyle/particles) 설정 패널에
+ * API 키 입력 UI 가 없을 때 "홈에서 설정" 을 가리키는 hint 박스
+ * ========================= */
+.api-key-hint {
+    padding: 12px;
+    background: #f0f4f8;
+    border-radius: 6px;
+    font-size: 0.9rem;
+    color: #555;
+    text-align: center;
+    margin: 8px 0;
+}
+
+.api-key-hint a {
+    color: #2e7cf6;
+    text-decoration: none;
+    font-weight: 500;
+}
+
+.api-key-hint a:hover {
+    text-decoration: underline;
+}
+
+/* 실험 화면 튜터 ⚙ 의 [키 삭제] — 공용 컴퓨터에서 이 탭에 저장된 API 키 지우기 */
+.api-key-hint .key-forget-btn {
+    margin-left: 6px;
+    padding: 2px 8px;
+    font-size: 0.8rem;
+    color: #b91c1c;
+    background: #fff;
+    border: 1px solid #fca5a5;
+    border-radius: 4px;
+    cursor: pointer;
+}
+.api-key-hint .key-forget-btn:hover:not(:disabled) { background: #fef2f2; }
+.api-key-hint .key-forget-btn:disabled {
+    color: #9ca3af;
+    border-color: #e5e7eb;
+    cursor: default;
+}
+
+/* ============================================================
+   Phase 5 — Dalton Experiment 최소 레이아웃
+   Step A 보완. 완전한 디자인 마감은 Phase 5.6-a 에서.
+   목적: Step B 이후 작업 시 레이아웃이 무너져 보이지 않도록
+         body[data-page="dalton"] 스코프로 다른 페이지 무영향.
+   ============================================================ */
+
+body[data-page="dalton"] {
+    padding-right: 412px;  /* AI 사이드바 380px + 좌우 여백 */
+}
+
+/* AI 사이드바 접힘 시: 우측 padding 풀어 본문이 자동으로 가용 폭 차지 */
+body[data-page="dalton"].sidebar-collapsed {
+    padding-right: 16px;
+}
+
+/* fixup 17f — .dalton-nav / .dalton-page-title 폐기 (.page-nav / .page-title 통합).
+   .dalton-page-utilities 는 dalton 단독 기능 (단위 토글 + CSV) 격리 보존. */
+
+body[data-page="dalton"] .dalton-page-utilities {
+    display: flex;
+    gap: 8px;
+}
+
+/* 메인 그리드 — 좌측 패널 + 중앙 메인 (≥1280px). 기록 테이블은 두 칼럼 가로질러. */
+body[data-page="dalton"] #dalton-mode.dalton-layout {
+    display: grid;
+    grid-template-columns: 320px 1fr 1.4fr;
+    grid-template-areas:
+        "panel main main"
+        "panel chart records";
+    gap: 20px;
+    align-items: start;
+}
+
+body[data-page="dalton"] #dalton-control-panel { grid-area: panel; }
+body[data-page="dalton"] #dalton-main { grid-area: main; }
+/* Step F 정정: chart 영역 매핑 */
+body[data-page="dalton"] #dalton-chart-wrap { grid-area: chart; }
+body[data-page="dalton"] #dalton-records-section { grid-area: records; }
+
+/* Step F 정정 (재): grid 자식의 min-width: auto (= 컨텐츠 본래 폭) 함정 차단 */
+/* fr 분배 정상화 — chart/records 칼럼이 자식 컨텐츠에 의해 부풀어오르지 않도록 */
+body[data-page="dalton"] #dalton-chart-wrap,
+body[data-page="dalton"] #dalton-records-section,
+body[data-page="dalton"] #dalton-main {
+    min-width: 0;
+}
+
+body[data-page="dalton"] #dalton-control-panel,
+body[data-page="dalton"] #dalton-main,
+body[data-page="dalton"] #dalton-records-section {
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    padding: 16px;
+}
+
+body[data-page="dalton"] .dalton-section {
+    margin-bottom: 24px;
+}
+
+body[data-page="dalton"] .dalton-section-title {
+    font-size: 1.05rem;
+    font-weight: 600;
+    margin: 0 0 12px 0;
+    color: #1f2937;
+}
+
+/* 공통 필드 레이아웃 — 라벨 + 값 정렬 */
+body[data-page="dalton"] .dalton-field {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+    font-size: 0.95rem;
+}
+
+body[data-page="dalton"] .dalton-field label {
+    font-weight: 500;
+    color: #374151;
+    min-width: 64px;
+}
+
+body[data-page="dalton"] .dalton-field-label {
+    font-weight: 500;
+    color: #374151;
+    min-width: 64px;
+}
+
+body[data-page="dalton"] .dalton-controls {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 16px;
+}
+
+body[data-page="dalton"] .dalton-controls .dalton-btn {
+    flex: 1;
+    min-width: 80px;
+    padding: 10px 14px;
+    font-size: 0.95rem;
+    font-family: inherit;
+    font-weight: 500;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+/* primary: [주입 시작] */
+body[data-page="dalton"] .dalton-btn-primary {
+    background: #2563eb;
+    color: #fff;
+    border: 1px solid #1d4ed8;
+}
+body[data-page="dalton"] .dalton-btn-primary:hover:not(:disabled) {
+    background: #1d4ed8;
+}
+body[data-page="dalton"] .dalton-btn-primary:disabled {
+    background: #d1d5db;
+    color: #6b7280;
+    border-color: #d1d5db;
+    cursor: not-allowed;
+}
+
+/* secondary: [초기화] */
+body[data-page="dalton"] .dalton-btn-secondary {
+    background: #fff;
+    color: #374151;
+    border: 1px solid #d1d5db;
+}
+body[data-page="dalton"] .dalton-btn-secondary:hover:not(:disabled) {
+    background: #f9fafb;
+    border-color: #9ca3af;
+}
+body[data-page="dalton"] .dalton-btn-secondary:disabled {
+    background: #f3f4f6;
+    color: #9ca3af;
+    cursor: not-allowed;
+}
+
+/* .dalton-pressure-readout — 좌측 패널로 기능 이전, 제거 (Step C-1 v3) */
+
+/* Phase 5.4: 측정 기록 — 토글 폐기, 항상 펼침. 좁은 폭에서 12 컬럼 가로 스크롤 */
+body[data-page="dalton"] .dalton-records-section {
+    overflow-x: auto;
+}
+body[data-page="dalton"] .dalton-records-title {
+    font-size: 0.95rem;
+    font-weight: 600;
+    margin: 0 0 8px 0;
+    color: #111827;
+}
+body[data-page="dalton"] .dalton-records-table .delete-col {
+    width: 40px;
+    text-align: center;
+}
+body[data-page="dalton"] .dalton-records-table .delete-cell {
+    text-align: center;
+}
+body[data-page="dalton"] .record-delete-btn {
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    padding: 2px 6px;
+    font-size: 0.95rem;
+    opacity: 0.6;
+    transition: opacity 0.15s;
+}
+body[data-page="dalton"] .record-delete-btn:hover {
+    opacity: 1.0;
+}
+
+body[data-page="dalton"] .dalton-records-table {
+    width: 100%;
+    font-size: 0.8rem;
+    border-collapse: collapse;
+    margin-top: 8px;
+}
+
+body[data-page="dalton"] .dalton-records-table th,
+body[data-page="dalton"] .dalton-records-table td {
+    padding: 4px 8px;
+    border-bottom: 1px solid #e5e7eb;
+    text-align: right;
+}
+
+/* Phase 5.3 기능 4: 비교 모드 — 체크박스 컬럼 + 비교 결과 영역 */
+body[data-page="dalton"] .dalton-records-table .compare-col {
+    width: 32px;
+    text-align: center;
+}
+body[data-page="dalton"] .dalton-records-table .compare-cell {
+    text-align: center;
+}
+body[data-page="dalton"] .dalton-records-table .compare-cell input[type="checkbox"] {
+    cursor: pointer;
+    margin: 0;
+}
+body[data-page="dalton"] .dalton-comparison-result {
+    margin-top: 16px;
+    padding: 12px 16px;
+    background: #f9fafb;
+    border: 1px solid #e5e7eb;
+    border-radius: 6px;
+    font-size: 0.85rem;
+}
+body[data-page="dalton"] .dalton-comparison-result.hidden {
+    display: none;
+}
+body[data-page="dalton"] .dalton-comparison-result .comparison-header {
+    font-weight: 600;
+    margin-bottom: 8px;
+    color: #111827;
+}
+body[data-page="dalton"] .dalton-comparison-result .comparison-body {
+    color: #374151;
+    line-height: 1.6;
+}
+body[data-page="dalton"] .dalton-comparison-result .comparison-body table {
+    border-collapse: collapse;
+    margin: 4px 0 8px 0;
+}
+body[data-page="dalton"] .dalton-comparison-result .comparison-body th,
+body[data-page="dalton"] .dalton-comparison-result .comparison-body td {
+    padding: 2px 12px 2px 0;
+    text-align: left;
+    border-bottom: none;
+}
+body[data-page="dalton"] .dalton-comparison-result .interpretation {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px dashed #d1d5db;
+    color: #1f2937;
+}
+
+/* AI 사이드바 — 돌턴 페이지 한정 fixed 위치 (boyle/particles 무영향) */
+body[data-page="dalton"] .ai-sidebar {
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    width: 380px;
+    margin: 0;
+}
+
+/* ─── 반응형 ─── */
+/* ≤1279px: AI 사이드바 숨김. drawer 화는 Phase 5.6-a 예정. */
+@media (max-width: 1279px) {
+    /* AI 사이드바를 drawer 방식으로 전환.
+       기본 숨김, 우측 상단 재열기 버튼으로 다시 펼침. */
+    body[data-page="dalton"] {
+        padding-right: 16px;
+    }
+    body[data-page="dalton"] .ai-sidebar {
+        /* 드로어 외형: 화면 오른쪽 끝에서 슬라이드.
+           기본 상태 = 숨김. body.sidebar-collapsed 이면 보임 전환 불가,
+           역으로 body 에 sidebar-collapsed 가 없을 때 drawer 펼침 상태 해석. */
+        position: fixed;
+        top: 16px;
+        right: 16px;
+        width: min(380px, calc(100vw - 32px));
+        max-height: calc(100vh - 32px);
+        overflow-y: auto;
+        z-index: 1000;
+        box-shadow: -4px 0 16px rgba(0, 0, 0, 0.15);
+        display: none;  /* 기본 숨김 */
+    }
+    /* Phase 5.4: 돌턴 #ai-reopen-btn 보일 형식 통일 (vertical-rl 세로 사각형) */
+    body[data-page="dalton"] #ai-reopen-btn {
+        display: block;     /* drawer 트리거로 상시 노출 */
+        position: fixed;
+        right: 0;
+        top: 50%;
+        transform: translateY(-50%);
+        bottom: auto;
+        width: auto;
+        height: auto;
+        z-index: 999;
+        background: #1e2433;
+        color: #cdd6f4;
+        border: 1px solid #2e3650;
+        border-right: none;
+        border-radius: 8px 0 0 8px;
+        padding: 12px 8px;
+        font-size: 18px;
+        cursor: pointer;
+        writing-mode: vertical-rl;
+        box-shadow: -2px 0 8px rgba(0, 0, 0, 0.15);
+    }
+    body[data-page="dalton"] #ai-reopen-btn:hover {
+        background: #2e3650;
+    }
+    /* drawer 펼침 상태: body 에 sidebar-open 클래스 */
+    body[data-page="dalton"].sidebar-open .ai-sidebar {
+        display: flex;
+    }
+    body[data-page="dalton"].sidebar-open #ai-reopen-btn {
+        display: none;
+    }
+}
+
+/* ============================================================
+   중간 너비(1024~1279px) — 2칼럼 유지하되 패널 축소
+   drawer 모드 (변경 1) 와 병행 동작
+   ============================================================ */
+@media (max-width: 1279px) and (min-width: 1024px) {
+    body[data-page="dalton"] #dalton-mode.dalton-layout {
+        /* Step F 정정 (재): 3 칼럼 + 비율 1fr:1.4fr (메인 룰과 일관) */
+        grid-template-columns: 280px 1fr 1.4fr;
+        gap: 16px;
+    }
+    body[data-page="dalton"] .dalton-panel {
+        padding: 12px;
+    }
+    body[data-page="dalton"] .dalton-section-title {
+        font-size: 0.95rem;
+    }
+}
+
+/* ≤1023px: 패널 + 메인 + 그래프 + 기록 단일 칼럼 stack */
+@media (max-width: 1023px) {
+    body[data-page="dalton"] #dalton-mode.dalton-layout {
+        grid-template-columns: 1fr;
+        grid-template-areas:
+            "panel"
+            "main"
+            "chart"
+            "records";
+    }
+}
+
+/* ============================================================
+   canvas 유연화 — 모든 뷰포트에서 overflow 방지
+   ============================================================ */
+/* 캔버스 wrap 카드 스타일 — 보일/particles 의 #section-canvas / #adv-section-canvas 와 통일 (Step C-1 v3) */
+body[data-page="dalton"] #dalton-canvas-wrap {
+    position: relative;          /* absolute 자식 (게이지 overlay) 기준점 */
+    display: flex;
+    justify-content: center;
+    padding: 10px;
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    max-width: 1180px;           /* 캔버스 1160 + padding 20 — 좌·우 빈 영역 제거 (v4 마무리) */
+    margin: 0 auto;              /* 메인 영역 안 가운데 정렬 보존 */
+}
+
+/* Step C-3 v10: 안정화 indicator — absolute 카드 (정상 흐름 밖, layout 흔들림 방지) */
+body[data-page="dalton"] .dalton-stabilization {
+    position: absolute;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: white;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    padding: 8px 16px;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    white-space: nowrap;            /* 가로 배치 강제 */
+    font-size: 0.95rem;
+    color: #374151;
+    z-index: 3;                     /* 게이지 overlay (z-index 2) 보다 위 */
+}
+body[data-page="dalton"] .dalton-stab-label {
+    font-weight: 500;
+}
+body[data-page="dalton"] .dalton-stab-countdown {
+    font-weight: 700;
+    color: #1F2937;
+    font-variant-numeric: tabular-nums;
+}
+
+/* 압력 게이지 overlay — 캔버스 wrap 안 absolute 배치 (Step C-1 v3 마무리) */
+body[data-page="dalton"] .dalton-gauge-overlay {
+    position: absolute;
+    top: 170px;                  /* 본체 가운데 정렬 (bodyTop 30 + height 450/2 - overlay 높이/2) — v3 마무리 v4 */
+    width: 200px;                /* SVG 200 수용 위해 확장 — v3 마무리 v4 */
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    z-index: 2;                  /* 캔버스 위 */
+    /* 카드 배경 — 시린지와 시각 분리 (v4 디자인 개선) */
+    padding: 10px 8px;
+    background: white;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+/* Step C-3 v14: 부분 압력 list (INJECTED 후 표시) */
+body[data-page="dalton"] .dalton-partial-pressure-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid #e5e7eb;
+    width: 100%;
+}
+body[data-page="dalton"] .dalton-partial-pressure-list[hidden] {
+    display: none;
+}
+body[data-page="dalton"] .dalton-partial-pressure-line {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    padding: 2px 4px;
+    border-radius: 4px;
+    font-size: 0.85rem;
+    transition: opacity 0.15s, background 0.15s;
+    user-select: none;
+}
+body[data-page="dalton"] .dalton-partial-pressure-line:hover {
+    background: #f3f4f6;
+}
+body[data-page="dalton"] .dalton-partial-pressure-line.gas-hidden {
+    /* Step C-3 v15 + v16: 흐림 더 강화 — 0.4 → 0.25 → 0.15 */
+    opacity: 0.15;
+}
+/* Step C-3 v15: dot → checkbox 교체 */
+body[data-page="dalton"] .dalton-partial-pressure-checkbox {
+    width: 14px;
+    height: 14px;
+    margin: 0;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+body[data-page="dalton"] .dalton-partial-pressure-label {
+    flex-grow: 1;
+    color: #374151;
+}
+body[data-page="dalton"] .dalton-partial-pressure-value {
+    font-variant-numeric: tabular-nums;
+    color: #1F2937;
+    font-weight: 500;
+}
+
+body[data-page="dalton"] .dalton-gauge-overlay-left {
+    left: 10px;                  /* wrap padding-left 안쪽 */
+}
+
+body[data-page="dalton"] .dalton-gauge-overlay-right {
+    right: 10px;                 /* wrap padding-right 안쪽 */
+}
+
+/* overlay 안 게이지 SVG 확대 (160×89 → 200×111, viewBox 비율 유지) — v4 디자인 개선 */
+body[data-page="dalton"] .dalton-gauge-overlay .dalton-pressure-gauge {
+    width: 200px;
+    height: 111px;               /* 200 * 100/180 = 111.1 → 111 (viewBox 100/180 비율) */
+}
+
+/* overlay 안 라벨·LCD 폰트도 약간 축소 */
+/* overlay 안 라벨 ("압력 P_A") 굵게 — v4 디자인 개선 */
+body[data-page="dalton"] .dalton-gauge-overlay .dalton-pressure-label {
+    font-weight: 600;
+}
+
+body[data-page="dalton"] .dalton-gauge-overlay .dalton-pressure-readout-line .dalton-field-value {
+    font-size: 1.4rem;     /* DSEG7 LCD — overlay 안에서도 큼직하게 (가독성 보강) */
+}
+
+body[data-page="dalton"] .dalton-gauge-overlay .dalton-gauge-warning {
+    font-size: 0.78rem;     /* 원본 복원 */
+    text-align: center;
+    line-height: 1.3;
+}
+
+/* p5 DaltonScene 이 동적 append 하는 canvas + 차트 (Step C-1 부터) */
+body[data-page="dalton"] #dalton-canvas-wrap canvas {
+    max-width: 100%;
+    height: auto;
+    display: block;
+}
+
+/* Step F 정정 (재): 그래프 영역 — grid 자식 (chart area), 카드 스타일 */
+body[data-page="dalton"] #dalton-chart-wrap {
+    display: flex;
+    justify-content: center;
+    padding: 16px;
+    background: white;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+body[data-page="dalton"] #dalton-chart-wrap.hidden {
+    display: none;
+}
+/* Step F 정정 (재): 캔버스 가운데 정렬 (flex justify-center 안전장치) */
+body[data-page="dalton"] #dalton-chart-wrap canvas {
+    display: block;
+    margin: 0 auto;
+    max-width: 100%;
+    height: auto;
+}
+
+/* ============================================================
+   신규 클래스 정의 (87a1614·dfc6595 커밋에서 도입, CSS 미정의 해소)
+   ============================================================ */
+
+/* 주사기 A·B 제목 옆 역할 배지 */
+body[data-page="dalton"] .dalton-role-badge {
+    display: inline-block;
+    margin-left: 8px;
+    padding: 2px 8px;
+    font-size: 0.75rem;
+    font-weight: 500;
+    background: #eef2ff;
+    color: #4338ca;
+    border-radius: 4px;
+    vertical-align: middle;
+}
+
+/* 압력 표시 블록 (라벨 윗줄, 게이지+디지털 가로 한 줄) */
+body[data-page="dalton"] .dalton-pressure-block {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 0;
+}
+
+body[data-page="dalton"] .dalton-pressure-label {
+    /* 라벨이 윗줄에 단독으로 표시, 가운데 정렬 */
+    min-width: auto;
+    text-align: center;
+}
+
+/* 숫자 + 단위 한 줄 묶음 (LCD 박스 + 일반 폰트 단위) */
+body[data-page="dalton"] .dalton-pressure-readout-line {
+    display: flex;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 6px;
+}
+
+/* 단위 (atm / kPa) — 일반 폰트, 박스 밖 */
+body[data-page="dalton"] .dalton-pressure-unit {
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: #4b5563;
+}
+
+body[data-page="dalton"] .dalton-pressure-gauge {
+    width: 160px;
+    height: 89px;
+    display: block;
+    flex-shrink: 0;
+}
+
+/* 바늘 회전 부드러운 transition (압력 변화 시 자연스럽게) */
+body[data-page="dalton"] .dalton-gauge-needle {
+    transition: transform 0.3s ease;
+}
+
+/* 바늘 색상 변환 transition (5+ 경고 시 검정 → 빨강 부드럽게) */
+body[data-page="dalton"] .dalton-gauge-needle line {
+    transition: stroke 0.3s ease;
+}
+
+body[data-page="dalton"] .dalton-gauge-warning {
+    font-size: 0.78rem;
+    color: #dc2626;
+    font-weight: 600;
+    margin-top: 2px;
+}
+
+body[data-page="dalton"] .dalton-gauge-warning[hidden] {
+    display: none;
+}
+
+/* ─────────────────────────────────────────────────────────
+   압력 디지털 readout — 7-segment LCD 스타일
+   참조: 자동차 계기판/엘리베이터 LED 표시
+   ───────────────────────────────────────────────────────── */
+body[data-page="dalton"] .dalton-pressure-readout-line .dalton-field-value {
+    font-family: 'DSEG7 Classic', 'Courier New', Consolas, monospace;
+    font-size: 1.05rem;
+    font-weight: bold;
+    color: #ffffff;
+    background: #0a0a0a;
+    padding: 4px 10px;
+    border-radius: 3px;
+    border: 1px solid #2a2a2a;
+    letter-spacing: 0.05em;
+    display: inline-block;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5);
+    /* LED 발광 효과 */
+    text-shadow:
+        0 0 3px rgba(255, 255, 255, 0.4),
+        0 0 6px rgba(255, 255, 255, 0.2);
+    /* 폰트 로딩 전 fallback 시 시각 안정화 */
+    font-variant-numeric: tabular-nums;
+}
+
+/* 도움말 텍스트 (예: "실험 시작 후에는 변경할 수 없습니다...") */
+body[data-page="dalton"] .dalton-help-text {
+    font-size: 0.85rem;
+    color: #6b7280;
+    margin: 8px 0;
+    line-height: 1.5;
+}
+
+/* [확인] 버튼 (기존 [기록] → 의미 재정의) */
+body[data-page="dalton"] .dalton-btn-confirm {
+    background: #059669;
+    color: #fff;
+    border: 1px solid #047857;
+}
+body[data-page="dalton"] .dalton-btn-confirm:hover:not(:disabled) {
+    background: #047857;
+}
+body[data-page="dalton"] .dalton-btn-confirm:disabled {
+    background: #d1d5db;
+    color: #6b7280;
+    border-color: #d1d5db;
+    cursor: not-allowed;
+}
+
+/* Phase 5.9: Vernier 모드 단계 표시 + READY 강조 */
+body[data-page="dalton"] .dalton-vernier-stage {
+    margin-top: 10px;
+    padding: 10px 14px;
+    background: #f1f5f9;
+    border-left: 3px solid #64748b;
+    border-radius: 4px;
+    font-size: 0.9rem;
+    color: #334155;
+    line-height: 1.4;
+}
+body[data-page="dalton"] #dalton-btn-vernier-measure.ready {
+    background: #16a34a;
+    border-color: #15803d;
+    box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.25);
+    animation: vernier-ready-pulse 1.4s ease-in-out infinite;
+}
+@keyframes vernier-ready-pulse {
+    0%, 100% { box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.25); }
+    50%      { box-shadow: 0 0 0 6px rgba(22, 163, 74, 0.15); }
+}
+
+/* 이론값 박스 하단 공식 힌트 */
+body[data-page="dalton"] .dalton-formula-hint {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px dashed #e5e7eb;
+    font-size: 0.85rem;
+    color: #4b5563;
+    text-align: center;
+    font-family: 'Segoe UI', monospace;
+}
+
+/* 숫자 입력 필드 (주사기 B 직접 입력) */
+body[data-page="dalton"] .dalton-field-number-input {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 4px;
+}
+body[data-page="dalton"] .dalton-field-number-input label {
+    font-size: 0.95rem;
+    font-weight: 500;
+    color: #374151;
+    min-width: 64px;
+}
+body[data-page="dalton"] .dalton-field-number-input input[type="number"] {
+    flex: 0 0 100px;
+    padding: 6px 10px;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    font-size: 1rem;
+    font-family: inherit;
+    text-align: right;
+    color: #1f2937;
+}
+body[data-page="dalton"] .dalton-field-number-input input[type="number"]:hover {
+    border-color: #9ca3af;
+}
+body[data-page="dalton"] .dalton-field-number-input input[type="number"]:focus {
+    outline: none;
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+body[data-page="dalton"] .dalton-field-number-input input[type="number"]:disabled {
+    background: #f3f4f6;
+    color: #9ca3af;
+    cursor: not-allowed;
+}
+
+/* 숫자 입력 옆 단위 */
+body[data-page="dalton"] .dalton-field-unit {
+    font-size: 0.95rem;
+    color: #4b5563;
+}
+
+/* fixup 16a — Dalton 부피 입력 [입력]/[수정] 버튼 (vapor 15b .vapor-t-apply-btn 패턴 재사용) */
+body[data-page="dalton"] .dalton-volume-apply-btn {
+    flex: 0 0 auto;
+    padding: 5px 14px;
+    font-size: 12px;
+    background: #2563eb;
+    color: #fff;
+    border: 1px solid #2563eb;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+body[data-page="dalton"] .dalton-volume-apply-btn:hover:not(:disabled) {
+    background: #1d4ed8;
+    border-color: #1d4ed8;
+}
+body[data-page="dalton"] .dalton-volume-apply-btn:disabled {
+    background: #94a3b8;
+    border-color: #94a3b8;
+    cursor: not-allowed;
+}
+/* fixup 16a — typing 시 dirty 시각 단서 (점선 border 주황) */
+body[data-page="dalton"] .dalton-field-number-input input.is-dirty {
+    border-style: dashed;
+    border-color: #f59e0b;
+}
+
+/* ============================================================
+   폼 요소 — 기체 select
+   (사전 조사에서 돌턴 스코프 select 규칙 0건 발견 → Step B-1 후속 보정)
+   ============================================================ */
+body[data-page="dalton"] .dalton-field select {
+    flex: 1;
+    min-width: 120px;
+    padding: 6px 10px;
+    font-size: 0.95rem;
+    font-family: inherit;
+    color: #1f2937;
+    background: #fff;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    cursor: pointer;
+}
+body[data-page="dalton"] .dalton-field select:hover {
+    border-color: #9ca3af;
+}
+body[data-page="dalton"] .dalton-field select:focus {
+    outline: none;
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+}
+body[data-page="dalton"] .dalton-field select:disabled {
+    background: #f3f4f6;
+    color: #9ca3af;
+    cursor: not-allowed;
+}
+
+/* ── Phase 5.4: 돌턴 센서 패널 ── */
+body[data-page="dalton"] .dalton-sensor-panel {
+    border: 1px solid #d1d5db;
+    background: #f8fafc;
+}
+body[data-page="dalton"] .dalton-sensor-mode-toggle {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 10px;
+}
+body[data-page="dalton"] .dalton-sensor-mode-toggle button {
+    flex: 1;
+    padding: 6px 8px;
+    font-size: 0.82rem;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    background: #fff;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+}
+body[data-page="dalton"] .dalton-sensor-mode-toggle button.active {
+    background: #2563eb;
+    color: #fff;
+    border-color: #2563eb;
+}
+body[data-page="dalton"] .dalton-sensor-mode-toggle button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+body[data-page="dalton"] .dalton-sensor-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+    font-size: 0.85rem;
+}
+body[data-page="dalton"] .dalton-channel-status {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid #e5e7eb;
+}
+body[data-page="dalton"] .dalton-ch-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.82rem;
+}
+body[data-page="dalton"] .dalton-ch-label {
+    font-weight: 600;
+    min-width: 52px;
+    color: #374151;
+}
+body[data-page="dalton"] .dalton-ch-sensor {
+    color: #6b7280;
+    flex: 1;
+}
+body[data-page="dalton"] .dalton-ch-live {
+    font-family: 'DSEG7Classic-Bold', monospace;
+    font-size: 0.92rem;
+    color: #374151;
+    min-width: 5rem;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+body[data-page="dalton"] .dalton-ch-calib {
+    color: #9ca3af;
+    font-style: italic;
+    min-width: 90px;
+}
+body[data-page="dalton"] .dalton-btn-ch-calib {
+    padding: 2px 8px;
+    font-size: 0.78rem;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    background: #fff;
+    cursor: pointer;
+}
+body[data-page="dalton"] .dalton-btn-ch-calib:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+body[data-page="dalton"] #dalton-btn-calib-all {
+    margin-top: 6px;
+    width: 100%;
+    padding: 4px;
+    font-size: 0.82rem;
+}
+body[data-page="dalton"] .dalton-pressure-freeze-btn {
+    margin-top: 6px;
+    width: 100%;
+    padding: 6px;
+    font-size: 0.85rem;
+    border: 1px solid #d1d5db;
+    border-radius: 4px;
+    background: #fff;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+}
+body[data-page="dalton"] .dalton-pressure-freeze-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+body[data-page="dalton"] .dalton-pressure-freeze-btn.dalton-frozen {
+    background: #fef3c7;
+    border-color: #f59e0b;
+    color: #92400e;
+    font-weight: 600;
+}
+
+/* =============== Vapor (Phase 6.1-b B-2) =============== */
+/* fixup 15s — .vapor-pressure-bar-wrap + .vapor-pressure-bar 폐기 (SVG 압력계 바늘이 시각 대체) */
+/* fixup 17g-1 — .vapor-learning-note 룰 폐기 (15h 학습 목표 카드 잔재, HTML/JS 무참조) */
+
+/* =============== Vapor 3-region layout (Phase 6.1-b finalization fixup 17d) ===============
+   fixup 17d — 시스템 layout 1599→1199 축소 + vapor flex 부모 재현.
+   본질 발견 (CC 진단): @media 1599 룰 (지금의 'Responsive Step 1' @media (max-width: 1199px) 사이드바 overlay 룰) 이 boyle/particles/vapor
+   모든 가림 문제 원인. 1599 → 1199 축소로 ≥1200 flex 자동 축소 (적응형 정공법) 활성.
+   #vapor-page-wrap = flex row 부모, #vapor-main-container = flex:1 + min-width:0,
+   <aside id="ai-sidebar"> = flex-basis 380 (.ai-sidebar 기본 정의 활용).
+   17b 정공법 복귀 + 17c body[data-page="vapor"] CSS 폐기 (#ai-sidebar 일반 룰 사용).
+   vapor canvas 는 자체 max-width:100% (body[data-page="vapor"] .vapor-canvas-container canvas 룰) 이라 모든 폭 정합.
+   vapor.js / main.js 변경 0. dalton 제외 (사용자 비판 X + grid wrap risk 격리).
+
+   fixup 17c — vapor 사이드바 dalton 패턴 복제 (17b flex 부모 rollback). 17d 에서 폐기.
+   fixup 17b — vapor 사이드바 layout 정공법 (boyle #basic-mode flex 패턴 복제) +
+   vaporTutor.init() 누락 수정 (17a regression). flex 부모 17d 에서 재현.
+
+   fixup 17a — vapor 페이지 AI 튜터 통합 (CSS 변경 0, .ai-sidebar 등 기존 정의 그대로 재사용).
+   vapor.html DOM 추가 (<aside id="ai-sidebar"> + #ai-reopen-btn) + main.js initVaporTutor 신설 +
+   tutor.js factory 재사용 (tutor.js 자체 변경 0, docstring L12-15 만 갱신).
+   boyle/dalton/particles 와 동일 .ai-sidebar 패턴 — CSS 정의 추가/수정 0. */
+
+/* fixup 17d — vapor flex 부모 (boyle #basic-mode 패턴 정확 복제) */
+body[data-page="vapor"] .vapor-page-wrap {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+}
+body[data-page="vapor"] .vapor-main-container {
+    flex: 1;
+    min-width: 0;   /* flex item 캔버스 overflow 회피 */
+}
+/* sidebar-collapsed 시 main 자동 100% 확장 (전역 body.sidebar-collapsed #ai-sidebar display:none 룰 활용) */
+/* ≤1199 fixed overlay 는 전역 'Responsive Step 1' @media (max-width: 1199px) 룰 자동 적용 */
+
+/* =============== Vapor 3-region layout (Phase 6.1-b finalization fixup 15t) ===============
+   fixup 15j — P 영역 부활 (.vapor-tp-pressure vapor-real-only hidden 제거 + placeholder 폐기 +
+   단순화) + measurement-region mock placeholder 폐기 + 측정 표 이론 컬럼 폐기.
+   .vapor-tp-pressure-mock + 자식 styles 폐기.
+   의사결정 reversal: 15f hidden → 15h 유지 → 15j 부활 (3단계, 사용자 의도 회복).
+
+   fixup 15k — 시뮬 시각 확대 (사용자 비판 "빈 공간 많은데" 해소).
+   max-width 1500 → 1700, canvas-container 1100 → 1300 (CSS scaling 1.625×, 모델 800×480 보존).
+   cards-region 320 → 340. card-tp min-height 300 → 360, card 기본 340 → 400 (시뮬 780 정합).
+   params.json: ghost_gas_visible_ratio 0.4 → 0.7 (visible 입자 1.75× ↑, T=25 53→93),
+                pressure_per_visible_gas_kPa 0.06 → 0.034 (P 값 보존, 비례 조정).
+
+   fixup 15l — 여백 ↓ + rate 그래프 정렬 + 시뮬↔카드 height 미세 정합 (CSS only, JS 변경 X).
+   max-width 1700 → 1900 (시뮬 좌우 여백 ~150 → ~20~40px 적정).
+   #vapor-rate-canvas max-width 256 폐기 → 100% (카드 폭 자동 채움, 좌측 치우침 해소,
+                                                drawVaporRateGraph2D W 인자 응답).
+   .vapor-card 기본 (rate) min-height 400 → 408 (카드 합산 360+12+408=780 시뮬 box 정합).
+
+   fixup 15m — 시뮬↔카드 height 정합 (옵션 C flex stretch, 15l 검증 실패 보정) +
+              V_gas 칸 form 변경 + 보조 정보 시뮬 헤더 옆 이동.
+   .vapor-top-row align-items flex-start → stretch (cards-region 자동 height 정합).
+   .vapor-card-tp { flex: 0 0 auto, min-height 360 보존 } / .vapor-card-rate { flex: 1 1 auto,
+                                                                              min-height: 0 }
+   → rate 카드가 cards-region 내 남은 height 흡수, viewport-independent 구조적 정합.
+   readonly input 시각 (.vapor-top-field input[readonly]) 회색 배경. V_gas 칸 자동 채워짐.
+   .vapor-sim-mmol-info 신규 (시뮬 헤더 옆 inline, 11px gray).
+
+   fixup 15o — T 잠금 확장 + 가스 입자 색 단일화 (사용자 비판 2건, CSS 변경 없음).
+   main.js / vapor.js / params.json 만 수정. style.css 는 헤더 docstring 갱신 only.
+
+   fixup 15n — 학생 평형 결정 메커니즘 (5-state machine, 시뮬 자동 → 학생 확정 분리).
+   .vapor-eq-badge[data-state] 4 → 5 분기 (detected = 옅은 녹 #dcfce7,
+                                             confirmed = 진한 녹 #86efac + bold).
+   .vapor-ratio-text[data-zone] 정합 (reached → detected/confirmed 분리).
+   본 프로젝트 정공법 회귀 = dual-layer (시뮬 가시화 + 학생 결정 측정 활동).
+
+   fixup 15q — 평형 배지 + [확정] 버튼 rate 카드 이동 (학습 흐름 정합).
+   .vapor-rate-eq-row 신규 (rate 그래프 직속 아래, 배지 + [⊕ 평형 확정] 버튼 row).
+   .vapor-sim-mmol-info margin-left: auto (배지 폐기 후 시뮬 헤더 우측 단독 정렬).
+   인지 (rate 그래프 두 선 만남) ↔ 상태 (배지) ↔ 액션 (확정) 한 영역 통합.
+
+   fixup 15r — rate 카드 배지+버튼 readouts 아래 이동 + spacing 균형.
+   DOM 순서: graph → readouts → eq-row (배지+버튼) → note (15q 의 graph→eq→readouts→note 변경).
+   .vapor-rate-eq-row margin-top 16 + margin-bottom 12, gap 12, 버튼 padding 5×14 (시각 자연 분리).
+
+   fixup 15p — 가스 입자 수 부활 (T+P 카드 P 영역 하단 inline, 별도 카드 X).
+   .vapor-pvap-particles 신규 (small text + strong tabular-nums).
+   3단계 reversal: 15g 분자 수 카드 신규 → 15h 폐기 → 15p 위치 변경 부활.
+
+   fixup 15s — P 영역 그래픽화 (좌 SVG 압력계 + 우 LCD 시계 + 입자 막대, 좌우 55:45 분할).
+   .vapor-pvap-big / .vapor-pressure-bar-wrap / .vapor-pressure-bar / .vapor-pvap-meta /
+   .vapor-pvap-particles 모두 폐기 → 통합 그래픽화.
+   .vapor-tp-pressure-body / .vapor-tp-pressure-left / .vapor-tp-pressure-right (flex 55:45 + 모바일 stack).
+   .vapor-pressure-gauge (SVG max-width 200) + #vapor-gauge-needle (transform 0.2s ease-out).
+   .vapor-tp-clock (LCD 어두운 배경 + LED 진한 녹 + 글로우, MM:SS).
+   .vapor-tp-particles + .vapor-tp-particles-bar (정적 max 1000, gradient #93c5fd → #60a5fa).
+
+   fixup 15t — P 영역 vertical 중앙 정렬 (사용자 비판 "살짝 아래로 박스 중간").
+   .vapor-card-tp { display: flex; flex-direction: column } + .vapor-tp-pressure { flex: 1 1 auto;
+   justify-content: center } → P 영역 컨텐츠 카드 안 vertical 중앙. T section + divider 위쪽 그대로. */
+body[data-page="vapor"] .vapor-layout-v2 {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 12px;
+    background: #f1f5f9;
+    min-height: calc(100vh - 56px);
+    /* fixup 15h — max-width 1400 → 1500 (canvas 1100 표시 수용)
+       fixup 15k — 1500 → 1700 (canvas 1300 표시 수용, 사용자 비판 "빈 공간" 해소)
+       fixup 15l — 1700 → 1900 (시뮬 좌우 여백 ↓, ~150 → ~20~40px 적정) */
+    max-width: 1900px;
+    margin: 0 auto;
+    box-sizing: border-box;
+    width: 100%;
+}
+
+/* ========== 위쪽 가로 영역 (fixup 15h — 사이드바 변신, 2 row) ========== */
+body[data-page="vapor"] .vapor-top-control {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 14px;
+    background: #fff;
+    border-radius: 6px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+}
+body[data-page="vapor"] .vapor-top-control-row {
+    display: flex;
+    flex-direction: row;
+    gap: 12px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+body[data-page="vapor"] .vapor-top-control-label {
+    flex: 0 0 auto;
+    padding: 4px 10px;
+    background: #f1f5f9;
+    border-left: 3px solid #2563eb;
+    border-radius: 3px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #475569;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+}
+body[data-page="vapor"] .vapor-top-field {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 0 auto;
+}
+body[data-page="vapor"] .vapor-top-field label {
+    font-size: 11px;
+    color: #475569;
+    font-weight: 500;
+    white-space: nowrap;
+}
+body[data-page="vapor"] .vapor-top-field select,
+body[data-page="vapor"] .vapor-top-field input[type="number"] {
+    padding: 5px 8px;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    font-size: 12px;
+    background: #fff;
+    box-sizing: border-box;
+    font-variant-numeric: tabular-nums;
+}
+body[data-page="vapor"] .vapor-top-field select {
+    min-width: 90px;
+}
+body[data-page="vapor"] .vapor-top-field input[type="number"] {
+    width: 64px;
+}
+/* fixup 15m — readonly input 시각 (V_gas 칸 자동 채워짐, 사용자 입력 X) */
+body[data-page="vapor"] .vapor-top-field input[readonly] {
+    background: #f1f5f9;
+    color: #475569;
+    cursor: default;
+}
+body[data-page="vapor"] .vapor-top-field-number-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+body[data-page="vapor"] .vapor-top-button-row {
+    display: flex;
+    gap: 6px;
+    flex: 0 0 auto;
+}
+body[data-page="vapor"] .vapor-guard-inline {
+    margin: 0;
+    flex: 0 0 auto;
+    min-height: 0;
+    font-size: 10px;
+    max-width: 200px;
+}
+body[data-page="vapor"] .vapor-help-inline {
+    margin: 0;
+    flex: 1 1 auto;
+    font-size: 12px;     /* 10px #94a3b8 (대비 2.56:1) → 12px #475569 (약 7.6:1) — 센서 절차 안내가 읽히게 (ux-8) */
+    color: #475569;
+}
+body[data-page="vapor"] .vapor-top-row {
+    display: flex;
+    flex-direction: row;
+    gap: 12px;
+    /* fixup 15m — flex-start → stretch (cards-region 자동 height 정합, 시뮬 box 정합) */
+    align-items: stretch;
+}
+/* fixup 15h — .vapor-control-narrow + .vapor-section + .vapor-field 사이드바 CSS 폐기.
+   대체: .vapor-top-control-row + .vapor-top-field (상단 가로 영역, 위에 정의). */
+body[data-page="vapor"] .vapor-field-unit {
+    font-size: 12px;
+    color: #64748b;
+    font-weight: 500;
+}
+body[data-page="vapor"] .vapor-btn-primary,
+body[data-page="vapor"] .vapor-btn-secondary {
+    flex: 1;
+    padding: 8px 6px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 500;
+    transition: background 0.15s;
+}
+body[data-page="vapor"] .vapor-btn-primary {
+    border: 1px solid #2563eb;
+    background: #2563eb;
+    color: #fff;
+}
+body[data-page="vapor"] .vapor-btn-primary:hover:not(:disabled) {
+    background: #1d4ed8;
+}
+body[data-page="vapor"] .vapor-btn-secondary {
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #475569;
+}
+body[data-page="vapor"] .vapor-btn-secondary:hover:not(:disabled) {
+    background: #e2e8f0;
+}
+body[data-page="vapor"] .vapor-btn-primary:disabled,
+body[data-page="vapor"] .vapor-btn-secondary:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+/* 측정 모드 — fixup 15h: 상단 가로 영역 inline (4 button row) */
+body[data-page="vapor"] .vapor-mode-toggle {
+    display: flex;
+    flex-direction: row;
+    gap: 4px;
+    flex: 0 0 auto;
+}
+body[data-page="vapor"] .vapor-mode-btn {
+    padding: 6px 4px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #64748b;
+    border-radius: 4px;
+    font-size: 11px;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+body[data-page="vapor"] .vapor-mode-btn:hover:not(:disabled) {
+    background: #e2e8f0;
+}
+body[data-page="vapor"] .vapor-mode-btn.is-active {
+    background: #dbeafe;
+    border-color: #2563eb;
+    color: #1e40af;
+    font-weight: 600;
+}
+body[data-page="vapor"] .vapor-mode-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+body[data-page="vapor"] .vapor-help-text {
+    font-size: 12px;     /* ux-8: 10px 연회색 기울임꼴 → 12px 진회색 보통 글꼴 */
+    color: #475569;
+    margin: 6px 0 0 0;
+    line-height: 1.4;
+    font-style: normal;
+}
+/* fixup 15h — .vapor-info-row 폐기 (사이드바 보조 정보 패널), .vapor-top-info 가 대체 */
+body[data-page="vapor"] .vapor-guard-note {
+    display: block;
+    min-height: 24px;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+    font-size: 10px;
+    margin: 0 0 6px 0;
+    line-height: 1.4;
+}
+body[data-page="vapor"] .vapor-guard-note[data-state="ok"] {
+    color: #16a34a;
+}
+body[data-page="vapor"] .vapor-guard-note[data-state="error"] {
+    color: #dc2626;
+}
+
+body[data-page="vapor"] .vapor-sim-region {
+    /* fixup 15h — 사이드바 폐기 자리 활용, flex grow + max 1124 (canvas 1100 + padding 24)
+       fixup 15k — max 1124 → 1324 (canvas 1300 + padding 24, 시뮬 시각 확대) */
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 1324px;
+    background: #fff;
+    border-radius: 6px;
+    padding: 12px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+body[data-page="vapor"] .vapor-sim-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    color: #475569;
+}
+body[data-page="vapor"] .vapor-sim-elapsed {
+    font-variant-numeric: tabular-nums;
+    font-weight: 500;
+}
+/* fixup 15m — 보조 정보 (1 입자 ≈ X mmol) 시뮬 헤더 옆 inline (top-control 우측 끝에서 이동)
+   fixup 15q — 배지 폐기 후 단독 우측 정렬 (justify-content: space-between → 좌 elapsed / 우 mmol) */
+body[data-page="vapor"] .vapor-sim-mmol-info {
+    font-size: 11px;
+    color: #64748b;
+    font-variant-numeric: tabular-nums;
+    margin-left: auto;
+}
+body[data-page="vapor"] .vapor-eq-badge {
+    padding: 4px 10px;
+    border-radius: 12px;
+    font-size: 11px;
+    font-weight: 500;
+    background: #e2e8f0;
+    color: #64748b;
+}
+/* fixup 15d — 4 상태 분기 / fixup 15n — 5 상태 (detected = 옅은 녹 / confirmed = 진한 녹 + bold) */
+body[data-page="vapor"] .vapor-eq-badge[data-state="detected"] {
+    background: #dcfce7;          /* 옅은 녹 — 시뮬 자동 감지, 학생 확정 대기 */
+    color: #166534;
+}
+body[data-page="vapor"] .vapor-eq-badge[data-state="confirmed"] {
+    background: #86efac;          /* 진한 녹 — 학생 결정 후 ★ */
+    color: #14532d;
+    font-weight: 600;
+}
+body[data-page="vapor"] .vapor-eq-badge[data-state="exit"] {
+    background: #fed7aa;
+    color: #9a3412;
+}
+body[data-page="vapor"] .vapor-eq-badge[data-state="near"] {
+    background: #fef9c3;
+    color: #854d0e;
+}
+body[data-page="vapor"] .vapor-eq-badge[data-state="none"] {
+    background: #e2e8f0;
+    color: #64748b;
+}
+body[data-page="vapor"] .vapor-canvas-container {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 4px;
+    /* fixup 15h — 800 → 1100 (모델 좌표 800×480 보존, CSS scaling 1.375×)
+       fixup 15k — 1100 → 1300 (CSS scaling 1.625×, 사용자 비판 "빈 공간" 해소) */
+    width: 100%;
+    max-width: 1300px;
+    aspect-ratio: 800 / 480;
+    height: auto;
+    flex: 0 0 auto;
+    box-sizing: content-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+body[data-page="vapor"] .vapor-canvas-container canvas {
+    display: block;
+    max-width: 100%;
+    height: auto !important;
+}
+body[data-page="vapor"] .vapor-canvas-placeholder {
+    color: #94a3b8;
+    font-size: 13px;
+    padding: 60px 20px;
+    text-align: center;
+}
+/* fixup 15g — sim placeholder 강화 (icon + hint 다층) */
+body[data-page="vapor"] .vapor-sim-placeholder-icon {
+    font-size: 36px;
+    margin-bottom: 12px;
+    opacity: 0.55;
+}
+body[data-page="vapor"] .vapor-sim-placeholder-text {
+    margin: 0 0 6px 0;
+    font-size: 14px;
+    color: #64748b;
+    font-weight: 500;
+}
+body[data-page="vapor"] .vapor-sim-placeholder-hint {
+    margin: 0;
+    font-size: 12px;
+    color: #94a3b8;
+    line-height: 1.5;
+}
+/* fixup 15h — .vapor-counts-note (15g) 폐기. 분자 수 카드 자체 폐기로 자연 제거. */
+/* T + P 카드 통합 (fixup 12 — mock 입력 / real 표시 자연 전환) */
+body[data-page="vapor"] .vapor-card-tp h4 {
+    margin: 0 0 8px 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: #475569;
+}
+body[data-page="vapor"] .vapor-tp-section {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+/* fixup 15f hotfix — display: flex 가 HTML hidden 속성 default 를 override 하는 결함 차단 */
+body[data-page="vapor"] .vapor-real-only[hidden] {
+    display: none;
+}
+body[data-page="vapor"] .vapor-tp-section-label {
+    font-size: 11px;
+    color: #64748b;
+    text-transform: none;
+    margin-bottom: 2px;
+}
+body[data-page="vapor"] .vapor-tp-divider {
+    height: 1px;
+    background: #e2e8f0;
+    margin: 12px 0;
+}
+body[data-page="vapor"] .vapor-tp-temp-mock {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+body[data-page="vapor"] .vapor-tp-input-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+body[data-page="vapor"] .vapor-tp-temp-input {
+    flex: 1;
+    min-width: 0;
+    padding: 4px 6px;
+    border: 1px solid #cbd5e1;
+    border-radius: 3px;
+    font-size: 13px;
+    background: #fff;
+    color: #1e293b;
+    font-variant-numeric: tabular-nums;
+}
+body[data-page="vapor"] .vapor-tp-unit {
+    font-size: 12px;
+    color: #64748b;
+    flex: 0 0 auto;
+}
+body[data-page="vapor"] .vapor-t-apply-btn {
+    flex: 0 0 auto;
+    padding: 4px 10px;
+    border: 1px solid #2563eb;
+    background: #2563eb;
+    color: #fff;
+    border-radius: 3px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+body[data-page="vapor"] .vapor-t-apply-btn:hover {
+    background: #1d4ed8;
+    border-color: #1d4ed8;
+}
+/* dirty state — input 변경 후 미확정 시 강조 */
+body[data-page="vapor"] .vapor-tp-input-row.is-dirty .vapor-tp-temp-input {
+    border-color: #f59e0b;
+    background: #fffbeb;
+}
+body[data-page="vapor"] .vapor-tp-input-row.is-dirty .vapor-t-apply-btn {
+    background: #f59e0b;
+    border-color: #f59e0b;
+}
+body[data-page="vapor"] .vapor-tp-input-row.is-dirty .vapor-t-apply-btn:hover {
+    background: #d97706;
+    border-color: #d97706;
+}
+body[data-page="vapor"] .vapor-t-presets {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
+}
+body[data-page="vapor"] .vapor-t-preset-btn {
+    padding: 4px 0;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    border-radius: 3px;
+    font-size: 12px;
+    cursor: pointer;
+    color: #475569;
+    text-align: center;
+}
+body[data-page="vapor"] .vapor-t-preset-btn:hover {
+    background: #e2e8f0;
+}
+body[data-page="vapor"] .vapor-t-preset-btn.is-active {
+    background: #dbeafe;
+    border-color: #2563eb;
+    color: #1e40af;
+    font-weight: 600;
+}
+body[data-page="vapor"] .vapor-tp-temp-real {
+    font-size: 28px;
+    font-weight: 500;
+    color: #0f172a;
+    font-variant-numeric: tabular-nums;
+}
+body[data-page="vapor"] .vapor-tp-temp-real small {
+    font-size: 12px;
+    color: #64748b;
+    font-weight: 400;
+    margin-left: 4px;
+}
+body[data-page="vapor"] .vapor-tp-guard-note {
+    display: block;
+    margin-top: 6px;
+    font-size: 11px;
+    line-height: 1.4;
+    min-height: 14px;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+}
+body[data-page="vapor"] .vapor-tp-guard-note[data-state="ok"]    { color: #16a34a; }
+body[data-page="vapor"] .vapor-tp-guard-note[data-state="error"] { color: #dc2626; }
+body[data-page="vapor"] .vapor-t-apply-btn:disabled {
+    background: #e2e8f0;
+    color: #94a3b8;
+    border-color: #cbd5e1;
+    cursor: not-allowed;
+}
+body[data-page="vapor"] .vapor-t-preset-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+body[data-page="vapor"] .vapor-tp-temp-input:disabled {
+    background: #f1f5f9;
+    color: #64748b;
+    cursor: not-allowed;
+}
+/* fixup 15j — .vapor-tp-pressure-mock + 자식 styles 폐기 (P 영역 placeholder 자체 폐기, 단일 측정값 표시) */
+
+body[data-page="vapor"] .vapor-cards-region {
+    /* fixup 15h — 280 → 320 (가독성 ↑, 시뮬 660 정합)
+       fixup 15k — 320 → 340 (시뮬 780 정합, P 영역 부활 흡수) */
+    flex: 0 0 340px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;                     /* fixup 15f — top-row gap 12 와 통일 */
+}
+body[data-page="vapor"] .vapor-card {
+    background: #fff;
+    border-radius: 6px;
+    padding: 14px;                 /* fixup 15c — 12 → 14 (보일/돌턴 정합) */
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    /* fixup 15h — rate 카드 기본 220 → 340 (시뮬 660 정합)
+       fixup 15k — 340 → 400 (시뮬 780 정합, 카드 합산 772)
+       fixup 15l — 400 → 408 (시뮬 box ~780 ≈ 카드 합산 360+12+408=780 정확 정합) */
+    min-height: 408px;
+}
+/* fixup 15h — T+P 카드 200 → 300 (5 프리셋 + 입력 row + 가드 노트 여유)
+   fixup 15k — 300 → 360 (P 영역 부활 흡수, 시뮬 780 정합) */
+body[data-page="vapor"] .vapor-card-tp {
+    min-height: 360px;
+    flex: 0 0 auto;  /* fixup 15m — T+P 카드 = 고정 (5 프리셋 + 입력 + P 영역 정합) */
+    /* fixup 15t — 카드 flex column + P 영역 grow + 중앙 정렬 (사용자 비판 "살짝 아래로 박스 중간") */
+    display: flex;
+    flex-direction: column;
+}
+body[data-page="vapor"] .vapor-card-tp .vapor-tp-pressure {
+    flex: 1 1 auto;
+    justify-content: center;  /* fixup 15t — P 영역 컨텐츠 vertical 중앙 정렬 */
+}
+/* fixup 15m — rate 카드 flex grow (cards-region 내 남은 height 자동 흡수, 시뮬 box 정합) */
+body[data-page="vapor"] .vapor-card-rate {
+    flex: 1 1 auto;
+    min-height: 0;
+}
+/* fixup 15h — .vapor-card-counter min-height 폐기 (분자 수 카드 폐기) */
+body[data-page="vapor"] .vapor-card h4 {
+    font-size: 12px;
+    color: #64748b;
+    margin: 0 0 10px 0;            /* fixup 15c — 8 → 10 */
+    text-transform: none;
+    letter-spacing: 0.02em;
+    font-weight: 500;
+}
+body[data-page="vapor"] .vapor-card-note {
+    font-size: 12px;     /* ux-8: 10px #94a3b8 → 12px #475569 (대비 약 7.6:1) */
+    color: #475569;
+    margin: 4px 0 6px 0;
+    line-height: 1.4;
+}
+/* fixup 15s — .vapor-pvap-big / .vapor-pvap-big small / .vapor-pvap-meta / .vapor-pvap-meta strong /
+                .vapor-pvap-particles / .vapor-pvap-particles strong (15p) 폐기 — SVG 압력계 + LCD 시계 +
+                입자 막대 통합 그래픽화 (좌 55% / 우 45%). */
+/* 좌우 분할 — fixup 15s P 영역 그래픽화 */
+body[data-page="vapor"] .vapor-tp-pressure-body {
+    display: flex;
+    flex-direction: row;
+    gap: 8px;
+    align-items: stretch;
+}
+body[data-page="vapor"] .vapor-tp-pressure-left {
+    flex: 0 0 55%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+body[data-page="vapor"] .vapor-tp-pressure-right {
+    flex: 1 1 45%;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    justify-content: center;
+}
+/* SVG 반원 압력계 (viewBox 200×120, 바늘 ±90° rotate) */
+body[data-page="vapor"] .vapor-pressure-gauge {
+    width: 100%;
+    height: auto;
+    max-width: 200px;
+}
+body[data-page="vapor"] #vapor-gauge-needle {
+    transition: transform 0.2s ease-out;
+}
+/* LCD 풍 전자시계 (어두운 배경 + 진한 녹 LED + 글로우) */
+body[data-page="vapor"] .vapor-tp-clock {
+    background: #0f172a;
+    color: #86efac;
+    padding: 8px 10px;
+    border-radius: 4px;
+    text-align: center;
+    border: 1px solid #1e293b;
+    box-shadow: inset 0 1px 3px rgba(0,0,0,0.2);
+}
+body[data-page="vapor"] .vapor-tp-clock-label {
+    font-size: 9px;
+    opacity: 0.65;
+    display: block;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-bottom: 3px;
+}
+body[data-page="vapor"] .vapor-tp-clock-value {
+    font-family: ui-monospace, "Courier New", monospace;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 0 4px rgba(134, 239, 172, 0.4);
+}
+/* 입자 수 라벨 + 막대 (정적 max 1000, gradient #93c5fd → #60a5fa, 가스 색 정합) */
+body[data-page="vapor"] .vapor-tp-particles {
+    margin-top: 4px;
+}
+body[data-page="vapor"] .vapor-tp-particles-label {
+    font-size: 11px;
+    color: #64748b;
+    margin-bottom: 5px;
+    text-align: center;
+}
+body[data-page="vapor"] .vapor-tp-particles-label strong {
+    color: #1e293b;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    font-size: 13px;
+}
+body[data-page="vapor"] .vapor-tp-particles-bar-wrap {
+    width: 100%;
+    height: 8px;
+    background: #e2e8f0;
+    border-radius: 4px;
+    overflow: hidden;
+}
+body[data-page="vapor"] .vapor-tp-particles-bar {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #93c5fd, #60a5fa);
+    transition: width 0.3s ease-out;
+}
+
+/* 응축/증발 비율 = rate 카드 third cell (fixup 11 — zone 색 분기) */
+body[data-page="vapor"] .vapor-ratio-text {
+    font-variant-numeric: tabular-nums;
+    transition: color 0.3s ease;
+}
+/* fixup 15d — 4 상태 / fixup 15n — 5 상태 (none/near/detected/confirmed/exit), 배지와 동기화 */
+body[data-page="vapor"] .vapor-ratio-text[data-zone="none"]      { color: #94a3b8; }
+body[data-page="vapor"] .vapor-ratio-text[data-zone="near"]      { color: #ca8a04; }
+body[data-page="vapor"] .vapor-ratio-text[data-zone="detected"]  { color: #16a34a; font-weight: 500; }
+body[data-page="vapor"] .vapor-ratio-text[data-zone="confirmed"] { color: #14532d; font-weight: 700; }
+body[data-page="vapor"] .vapor-ratio-text[data-zone="exit"]      { color: #ea580c; font-weight: 600; }
+
+/* fixup 15s — .vapor-pvap-big small / .vapor-pvap-meta / .vapor-pvap-particles 전부 폐기 (그래픽화 통합) */
+body[data-page="vapor"] #vapor-rate-canvas {
+    display: block;
+    /* fixup 15l — max-width 256 폐기 → 100% (카드 폭 정합, 좌측 치우침 해소).
+       canvas attr 256×140 보존 → CSS scaling ~1.22× (drawVaporRateGraph2D W 인자 응답, JS 변경 X) */
+    width: 100%;
+    height: 140px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 3px;
+    margin-bottom: 8px;
+}
+/* fixup 15q — rate 카드 안 평형 배지 + [확정] 버튼 row (그래프 직속 아래, readouts 위)
+   fixup 15r — readouts 아래로 이동 + spacing 균형 (위 16 / 아래 12, gap 12, 시각 자연 분리).
+   학습 흐름: rate 그래프 두 선 만남 인지 → readouts 정량 확인 → 배지 색 변화 → [확정] 클릭 → 측정점 자동 추가 */
+body[data-page="vapor"] .vapor-rate-eq-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 16px;
+    margin-bottom: 12px;
+}
+body[data-page="vapor"] .vapor-rate-eq-row .vapor-record-btn {
+    flex: 0 0 auto;
+    padding: 5px 14px;
+    font-size: 12px;
+}
+body[data-page="vapor"] .vapor-rate-readouts {
+    display: flex;
+    gap: 12px;
+    justify-content: space-between;
+}
+body[data-page="vapor"] .vapor-rate-cell {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    text-align: center;
+}
+body[data-page="vapor"] .vapor-rate-label {
+    font-size: 10px;
+    margin-bottom: 2px;
+}
+body[data-page="vapor"] .vapor-rate-value {
+    font-size: 14px;
+    font-weight: 500;
+    color: #0f172a;
+    font-variant-numeric: tabular-nums;
+}
+/* fixup 15h — .vapor-counter-row + .vapor-counter-label + .vapor-counter-value 폐기 (분자 수 카드 자체 폐기) */
+
+body[data-page="vapor"] .vapor-measurement-region {
+    background: #fff;
+    border-radius: 6px;
+    padding: 12px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+}
+body[data-page="vapor"] .vapor-measure-table-wrap {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+body[data-page="vapor"] .vapor-measure-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+}
+body[data-page="vapor"] .vapor-measure-header h3 {
+    margin: 0;
+    font-size: 14px;
+    color: #1e293b;
+}
+body[data-page="vapor"] .vapor-record-btn,
+body[data-page="vapor"] .vapor-clear-btn {
+    padding: 5px 12px;
+    border-radius: 4px;
+    border: 1px solid #2563eb;
+    background: #2563eb;
+    color: #fff;
+    font-size: 12px;
+    cursor: pointer;
+}
+body[data-page="vapor"] .vapor-clear-btn {
+    background: #fff;
+    color: #475569;
+    border-color: #cbd5e1;
+}
+body[data-page="vapor"] .vapor-record-btn:disabled,
+body[data-page="vapor"] .vapor-clear-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+body[data-page="vapor"] .vapor-measure-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+}
+body[data-page="vapor"] .vapor-measure-table th,
+body[data-page="vapor"] .vapor-measure-table td {
+    padding: 5px 8px;
+    text-align: right;
+    border-bottom: 1px solid #e2e8f0;
+    font-variant-numeric: tabular-nums;
+}
+body[data-page="vapor"] .vapor-measure-table th {
+    text-align: right;
+    color: #64748b;
+    font-weight: 500;
+    font-size: 11px;
+    background: #f8fafc;
+}
+body[data-page="vapor"] .vapor-measure-table th:first-child,
+body[data-page="vapor"] .vapor-measure-table td:first-child {
+    text-align: left;
+    color: #94a3b8;
+    width: 32px;
+}
+body[data-page="vapor"] .vapor-measure-table tr:hover {
+    background: #f8fafc;
+}
+body[data-page="vapor"] .vapor-measure-empty td {
+    text-align: center !important;
+    color: #94a3b8;
+    font-style: italic;
+    padding: 18px !important;
+}
+body[data-page="vapor"] .vapor-row-delete-btn {
+    padding: 1px 6px;
+    border: 1px solid #fca5a5;
+    background: #fff;
+    color: #dc2626;
+    border-radius: 3px;
+    font-size: 11px;
+    cursor: pointer;
+}
+body[data-page="vapor"] .vapor-row-delete-btn:hover {
+    background: #fee2e2;
+}
+body[data-page="vapor"] .vapor-pt-graph-wrap {
+    flex: 0 0 400px;
+}
+body[data-page="vapor"] .vapor-pt-graph-wrap h3 {
+    margin: 0 0 8px 0;
+    font-size: 14px;
+    color: #1e293b;
+}
+body[data-page="vapor"] #vapor-pt-graph-canvas {
+    border: 1px solid #e2e8f0;
+    border-radius: 4px;
+    background: #fff;
+    width: 380px;
+    height: 240px;
+}
+
+/* ========== 측정점 [CSV 저장] + 출처 열 ========== */
+body[data-page="vapor"] .vapor-export-btn {
+    padding: 5px 12px;
+    border-radius: 4px;
+    border: 1px solid #2563eb;
+    background: #fff;
+    color: #1d4ed8;
+    font-size: 12px;
+    cursor: pointer;
+}
+body[data-page="vapor"] .vapor-export-btn:hover:not(:disabled) {
+    background: #eff6ff;
+}
+body[data-page="vapor"] .vapor-export-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+body[data-page="vapor"] .vapor-measure-table th:nth-child(2),
+body[data-page="vapor"] .vapor-measure-table td.vapor-src-cell {
+    text-align: left;
+}
+body[data-page="vapor"] .vapor-measure-table td.vapor-src-cell {
+    color: #475569;
+}
+body[data-page="vapor"] .vapor-row-sensor td.vapor-src-cell {
+    color: #c2410c;
+    font-weight: 600;
+}
+body[data-page="vapor"] .vapor-src-flag {
+    color: #b91c1c;
+    cursor: help;
+}
+
+/* ========== Vernier 센서 패널 (vapor-mbl.js, 📡 Vernier 센서 모드) ========== */
+/* hidden 속성 = 항상 숨김 (display 를 지정한 요소에서도) */
+body[data-page="vapor"] [hidden] {
+    display: none !important;
+}
+body[data-page="vapor"] .vapor-mbl-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-top: 10px;
+    border-top: 1px dashed #e2e8f0;
+}
+body[data-page="vapor"] .vapor-mbl-btn {
+    padding: 6px 10px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #334155;
+    border-radius: 4px;
+    font-size: 12px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.15s;
+}
+body[data-page="vapor"] .vapor-mbl-btn:hover:not(:disabled) {
+    background: #e2e8f0;
+}
+body[data-page="vapor"] .vapor-mbl-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+body[data-page="vapor"] .vapor-mbl-btn-primary {
+    border-color: #ea580c;
+    background: #ea580c;
+    color: #fff;
+    font-weight: 600;
+}
+body[data-page="vapor"] .vapor-mbl-btn-primary:hover:not(:disabled) {
+    background: #c2410c;
+}
+body[data-page="vapor"] .vapor-mbl-status {
+    font-size: 12px;
+    font-weight: 600;
+    color: #64748b;
+}
+body[data-page="vapor"] .vapor-mbl-status[data-state="on"] { color: #15803d; }
+body[data-page="vapor"] .vapor-mbl-status[data-state="connecting"] { color: #b45309; }
+body[data-page="vapor"] .vapor-mbl-status[data-state="warn"] { color: #b91c1c; }
+body[data-page="vapor"] .vapor-mbl-device {
+    font-size: 11px;
+    color: #64748b;
+}
+body[data-page="vapor"] .vapor-mbl-error {
+    flex-basis: 100%;
+    font-size: 12px;
+    color: #b91c1c;
+}
+body[data-page="vapor"] .vapor-mbl-error:empty {
+    display: none;
+}
+body[data-page="vapor"] .vapor-mbl-note {
+    font-size: 11px;
+    color: #475569;
+}
+/* 적용한 온도가 수조 최고 온도(60 °C)를 넘었을 때 (vapor-mbl.js refresh) */
+body[data-page="vapor"] .vapor-mbl-note[data-state="warn"] {
+    color: #b45309;
+    font-weight: 600;
+}
+/* 온도계 값 칸 옆 '수조 최고 60 °C' */
+body[data-page="vapor"] .vapor-mbl-limit {
+    font-size: 11px;
+    font-weight: 600;
+    color: #9a3412;
+    white-space: nowrap;
+}
+body[data-page="vapor"] .vapor-mbl-warn {
+    flex-basis: 100%;
+    font-size: 12px;
+    font-weight: 600;
+    color: #b45309;
+}
+body[data-page="vapor"] .vapor-mbl-warn:empty {
+    display: none;
+}
+/* 압력이 일정해지기 전 안내 (경고가 아님 — 수조를 옮긴 직후의 작거나 음수인 값 설명) */
+body[data-page="vapor"] .vapor-mbl-warn[data-kind="info"] {
+    font-weight: 400;
+    color: #475569;
+}
+body[data-page="vapor"] .vapor-top-field input#vapor-mbl-t-input {
+    width: 84px;
+}
+body[data-page="vapor"] #vapor-mbl-t-input.is-dirty {
+    border-color: #f59e0b;
+    background: #fffbeb;
+}
+body[data-page="vapor"] .vapor-mbl-steps-row {
+    align-items: stretch;
+}
+body[data-page="vapor"] .vapor-mbl-step {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 6px 10px;
+    border: 1px solid #fed7aa;
+    border-radius: 6px;
+    background: #fff7ed;
+}
+body[data-page="vapor"] .vapor-mbl-step-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: #9a3412;
+    white-space: nowrap;
+}
+body[data-page="vapor"] .vapor-mbl-readout {
+    font-size: 12px;
+    color: #334155;
+    white-space: nowrap;
+}
+body[data-page="vapor"] .vapor-mbl-readout strong {
+    font-size: 15px;
+    color: #0f172a;
+    font-variant-numeric: tabular-nums;
+}
+body[data-page="vapor"] .vapor-mbl-stab {
+    align-self: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #f1f5f9;
+    color: #64748b;
+    font-size: 12px;
+    font-weight: 600;
+}
+body[data-page="vapor"] .vapor-mbl-stab[data-state="ok"]   { background: #dcfce7; color: #166534; }
+body[data-page="vapor"] .vapor-mbl-stab[data-state="wait"] { background: #fef3c7; color: #92400e; }
+body[data-page="vapor"] .vapor-mbl-stab[data-state="warn"] { background: #fee2e2; color: #991b1b; }
+body[data-page="vapor"] .vapor-mbl-teacher {
+    font-size: 11px;
+    color: #475569;
+}
+body[data-page="vapor"] .vapor-mbl-teacher summary {
+    cursor: pointer;
+    color: #64748b;
+}
+body[data-page="vapor"] .vapor-mbl-teacher-body {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    padding: 6px 0 0 12px;
+}
+body[data-page="vapor"] .vapor-mbl-teacher-body strong {
+    font-variant-numeric: tabular-nums;
+}
+body[data-page="vapor"] .vapor-mbl-formula {
+    flex-basis: 100%;
+    color: #64748b;
+}
+/* T+P 카드 — 센서 모드 안내 (기준 기록 전 / 보정값) */
+body[data-page="vapor"] .vapor-tp-pressure-note {
+    display: block;
+    margin: -2px 0 4px;
+    font-size: 10px;
+    color: #9a3412;
+}
+
+/* ========== Vapor 페이지 반응형 (fixup 13 + 15c + 15h + 15k) ========== */
+/* 1280px 미만 (laptop 사각지대): 시뮬 + 카드 자동 축소 */
+@media (max-width: 1279px) {
+    body[data-page="vapor"] .vapor-sim-region {
+        /* fixup 15k — cards 340 정합 (320 → 340) */
+        max-width: calc(100% - 340px - 12px);
+    }
+    body[data-page="vapor"] .vapor-cards-region {
+        flex: 0 0 300px;  /* fixup 15k — 280 → 300 (laptop 압축, 15h 기준치 ↑) */
+    }
+}
+
+/* 1024px 이하 (태블릿): top-row wrap (시뮬 100% width, 카드 그 아래) */
+@media (max-width: 1023px) {
+    body[data-page="vapor"] .vapor-top-row {
+        flex-wrap: wrap;
+    }
+    body[data-page="vapor"] .vapor-sim-region {
+        flex: 1 1 100%;
+        max-width: 100%;
+        min-width: 0;
+    }
+    body[data-page="vapor"] .vapor-cards-region {
+        flex: 1 1 100%;
+        flex-direction: row;
+        flex-wrap: wrap;
+    }
+    body[data-page="vapor"] .vapor-card {
+        flex: 1 1 calc(50% - 6px);
+        min-width: 240px;
+    }
+    body[data-page="vapor"] .vapor-measurement-region {
+        flex-direction: column;
+    }
+    /* fixup 15h — top-control row wrap (사이드바 변신) */
+    body[data-page="vapor"] .vapor-top-control-row {
+        flex-wrap: wrap;
+    }
+}
+
+/* 768px 이하 (모바일): 모든 영역 세로 stack */
+@media (max-width: 767px) {
+    body[data-page="vapor"] .vapor-layout-v2 {
+        padding: 8px;
+        gap: 8px;
+    }
+    body[data-page="vapor"] .vapor-top-row {
+        flex-direction: column;
+        flex-wrap: nowrap;
+    }
+    body[data-page="vapor"] .vapor-sim-region {
+        flex: 1 1 100%;
+        max-width: 100%;
+        min-width: 0;
+    }
+    body[data-page="vapor"] .vapor-cards-region {
+        flex: 1 1 100%;
+        flex-direction: column;
+    }
+    body[data-page="vapor"] .vapor-card {
+        flex: 1 1 100%;
+        min-width: 0;
+    }
+    body[data-page="vapor"] .vapor-canvas-container {
+        max-width: 100%;
+    }
+    /* fixup 15h — top-control 모바일 stack */
+    body[data-page="vapor"] .vapor-top-control-row {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 6px;
+    }
+    body[data-page="vapor"] .vapor-mode-toggle {
+        flex-wrap: wrap;
+    }
+    body[data-page="vapor"] .vapor-t-presets {
+        grid-template-columns: repeat(5, 1fr);
+        gap: 3px;
+    }
+    body[data-page="vapor"] #vapor-rate-canvas {
+        max-width: 100%;
+    }
+    body[data-page="vapor"] .vapor-rate-readouts {
+        flex-wrap: wrap;
+    }
+    /* fixup 15h — .vapor-goals-grid 폐기 (학습 목표 카드 자체 폐기) */
+    /* fixup 15s — P 영역 좌우 분할 모바일 stack (압력계 위 / 시계+막대 아래) */
+    body[data-page="vapor"] .vapor-tp-pressure-body {
+        flex-direction: column;
+    }
+    body[data-page="vapor"] .vapor-tp-pressure-left,
+    body[data-page="vapor"] .vapor-tp-pressure-right {
+        flex: 1 1 auto;
+    }
+}
+
+/* 2026-11-27 ln P–1/T 그래프 — 측정점 영역 그래프 머리([P–T]·[ln P–1/T] 전환 버튼), ln P–1/T 캔버스, ΔH_vap 추정 줄
+   (vapor.html .vapor-pt-graph-wrap, vapor-app.js drawLnPGraph·setGraphView). 기존 규칙은 그대로 두고 여기에만 덧붙임 */
+body[data-page="vapor"] .vapor-graph-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+body[data-page="vapor"] .vapor-graph-header h3 {
+    margin: 0;     /* 아래 여백은 머리 줄이 가짐 (.vapor-pt-graph-wrap h3 의 8px 대신) */
+}
+body[data-page="vapor"] .vapor-graph-view-toggle {
+    display: flex;
+    gap: 4px;
+}
+body[data-page="vapor"] .vapor-graph-view-btn {
+    padding: 3px 8px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #475569;
+    border-radius: 4px;
+    font-size: 11px;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+body[data-page="vapor"] .vapor-graph-view-btn:hover {
+    background: #e2e8f0;
+}
+body[data-page="vapor"] .vapor-graph-view-btn.is-active {
+    background: #dbeafe;
+    border-color: #2563eb;
+    color: #1e40af;
+    font-weight: 600;
+}
+body[data-page="vapor"] #vapor-lnp-graph-canvas {
+    border: 1px solid #e2e8f0;
+    border-radius: 4px;
+    background: #fff;
+    width: 380px;
+    height: 240px;
+}
+body[data-page="vapor"] .vapor-lnp-estimate {
+    font-size: 12px;
+    color: #0f172a;
+    margin: 6px 0 2px 0;
+    line-height: 1.45;
+}
+body[data-page="vapor"] .vapor-lnp-est-line {
+    display: block;
+    font-variant-numeric: tabular-nums;
+}
+body[data-page="vapor"] .vapor-lnp-est-sim {
+    color: #1d4ed8;     /* 그래프 시뮬레이션 점과 같은 색 */
+}
+body[data-page="vapor"] .vapor-lnp-est-sensor {
+    color: #c2410c;     /* 그래프 센서 점·측정점 표 '센서' 칸과 같은 색 */
+}
+/* 'ln'(자연로그) — 산세리프(맑은 고딕 등)에서는 소문자 l 이 대문자 I 와 같아 보여 'In' 으로 읽힘 → 수식 관례대로 세리프 정체
+   (제목·전환 버튼. 그래프 세로축 이름은 vapor-app.js drawLnPGraph 가 같은 글꼴로 그림) */
+body[data-page="vapor"] .vapor-ln {
+    font-family: "Times New Roman", Times, "Noto Serif", serif;
+    font-style: normal;
+    font-size: 1.1em;
+}

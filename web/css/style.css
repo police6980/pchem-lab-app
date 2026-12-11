@@ -3587,18 +3587,6 @@ body[data-page="vapor"] .vapor-t-preset-btn.is-active {
     color: #1e40af;
     font-weight: 600;
 }
-body[data-page="vapor"] .vapor-tp-temp-real {
-    font-size: 28px;
-    font-weight: 500;
-    color: #0f172a;
-    font-variant-numeric: tabular-nums;
-}
-body[data-page="vapor"] .vapor-tp-temp-real small {
-    font-size: 12px;
-    color: #64748b;
-    font-weight: 400;
-    margin-left: 4px;
-}
 body[data-page="vapor"] .vapor-tp-guard-note {
     display: block;
     margin-top: 6px;
@@ -3968,7 +3956,9 @@ body[data-page="vapor"] .vapor-src-flag {
     cursor: help;
 }
 
-/* ========== Vernier 센서 패널 (vapor-mbl.js, 📡 Vernier 센서 모드) ========== */
+/* ========== Vernier 센서 패널 (vapor-mbl.js, 📡 Vernier 센서 모드) ==========
+   2026-12-11 개편 — 단계 막대 / [왼쪽] 플라스크 속 입자·온도·데우기 막대·압력 막대 | [오른쪽] '지금 할 일'·버튼·온도·측정값 /
+   아래 센서 압력–시간 그래프. 넓은 화면은 두 칸, 760 px 이하는 한 줄로 쌓음 (맨 아래 @media). 기기 색 이름은 쓰지 않음 (키트마다 다름) */
 /* hidden 속성 = 항상 숨김 (display 를 지정한 요소에서도) */
 body[data-page="vapor"] [hidden] {
     display: none !important;
@@ -3976,9 +3966,271 @@ body[data-page="vapor"] [hidden] {
 body[data-page="vapor"] .vapor-mbl-panel {
     display: flex;
     flex-direction: column;
+    gap: 12px;
+    padding: 12px 14px;
+    background: #fff;
+    border-radius: 6px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    min-width: 0;
+}
+/* 단계 막대 — 지금 단계 = 굵은 테두리, 끝난 단계 = ✓ (색만이 아니라 표시로) */
+body[data-page="vapor"] .vapor-mbl-steps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+body[data-page="vapor"] .vapor-mbl-steps li {
+    padding: 4px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 999px;
+    background: #f8fafc;
+    color: #64748b;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+body[data-page="vapor"] .vapor-mbl-steps li[data-state="done"] {
+    border-color: #86efac;
+    background: #f0fdf4;
+    color: #166534;
+}
+body[data-page="vapor"] .vapor-mbl-steps li[data-state="done"]::before {
+    content: "✓ ";
+}
+body[data-page="vapor"] .vapor-mbl-steps li[data-state="current"] {
+    border: 2px solid #2563eb;
+    padding: 3px 11px;
+    background: #eff6ff;
+    color: #1e3a8a;
+}
+body[data-page="vapor"] .vapor-mbl-steps li[data-state="current"]::before {
+    content: "▶ ";
+}
+/* 두 칸 — 왼쪽 플라스크 속, 오른쪽 '지금 할 일' 카드 */
+body[data-page="vapor"] .vapor-mbl-main {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 14px;
+}
+body[data-page="vapor"] .vapor-mbl-flask {
+    flex: 1 1 440px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+body[data-page="vapor"] .vapor-mbl-card {
+    flex: 1 1 360px;
+    max-width: 600px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
     gap: 10px;
-    padding-top: 10px;
-    border-top: 1px dashed #e2e8f0;
+}
+body[data-page="vapor"] .vapor-mbl-flask-head {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+}
+body[data-page="vapor"] .vapor-mbl-flask-head h3,
+body[data-page="vapor"] .vapor-mbl-graph-head h3 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+    color: #0f172a;
+}
+body[data-page="vapor"] .vapor-mbl-flask-sub {
+    font-size: 12px;
+    color: #475569;
+}
+body[data-page="vapor"] .vapor-mbl-flask-note {
+    margin: 0;
+    font-size: 12px;
+    color: #475569;
+    word-break: keep-all;
+}
+/* 입자 그림 — 800×480 비율, 넓은 화면에서도 640 px 까지 (온도·압력 막대가 첫 화면에 보이게) */
+body[data-page="vapor"] .vapor-mbl-canvas-ct {
+    max-width: 640px;
+    margin: 0 auto;
+    box-sizing: border-box;
+}
+body[data-page="vapor"] .vapor-mbl-canvas-ct .vapor-canvas-placeholder {
+    padding: 24px 16px;
+}
+/* 입자 그림 아래 범례 — 사건 표시의 뜻 (센서 모드·시뮬레이션 모드 캔버스 둘 다, 2026-12-11 2단계) */
+body[data-page="vapor"] .vapor-event-legend {
+    margin: 0;
+    font-size: 11px;
+    color: #475569;
+    word-break: keep-all;
+}
+body[data-page="vapor"] .vapor-mbl-flask .vapor-event-legend {
+    text-align: center;
+}
+/* 플라스크 속 온도 · 수조 온도 (큰 숫자 둘) */
+body[data-page="vapor"] .vapor-mbl-temps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+body[data-page="vapor"] .vapor-mbl-temp {
+    flex: 1 1 180px;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding: 6px 10px;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    background: #f8fafc;
+}
+body[data-page="vapor"] .vapor-mbl-temp-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #334155;
+}
+body[data-page="vapor"] .vapor-mbl-temp-val {
+    font-size: 14px;
+    color: #334155;
+}
+body[data-page="vapor"] .vapor-mbl-temp-val strong {
+    font-size: 24px;
+    color: #0f172a;
+    font-variant-numeric: tabular-nums;
+}
+body[data-page="vapor"] .vapor-mbl-temp-note {
+    font-size: 11px;
+    color: #475569;
+}
+/* 데우기 막대 — 이 수조로 옮길 때의 플라스크 속 온도 → 수조 온도 */
+body[data-page="vapor"] .vapor-mbl-heat {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+body[data-page="vapor"] .vapor-mbl-heat-track {
+    height: 10px;
+    border-radius: 999px;
+    background: #e2e8f0;
+    overflow: hidden;
+}
+body[data-page="vapor"] .vapor-mbl-heat-bar {
+    width: 0;
+    height: 100%;
+    border-radius: 999px;
+    background: #f59e0b;
+    transition: width 0.4s ease;
+}
+body[data-page="vapor"] .vapor-mbl-heat[data-state="done"] .vapor-mbl-heat-bar {
+    background: #16a34a;
+}
+body[data-page="vapor"] .vapor-mbl-heat[data-state="stalled"] .vapor-mbl-heat-bar {
+    background: #94a3b8;
+}
+body[data-page="vapor"] .vapor-mbl-heat-text {
+    font-size: 12px;
+    font-weight: 600;
+    color: #334155;
+    font-variant-numeric: tabular-nums;
+}
+/* 압력 막대 — 센서 압력 = 공기 몫(회색) + 수증기 몫(파랑), 세로선 = 다 데워지면 될 센서 압력 */
+body[data-page="vapor"] .vapor-mbl-pbar-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+body[data-page="vapor"] .vapor-mbl-pbar-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: #334155;
+}
+body[data-page="vapor"] .vapor-mbl-key {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    margin: 0 3px 0 2px;
+    border-radius: 2px;
+    vertical-align: -1px;
+}
+body[data-page="vapor"] .vapor-mbl-key-air { background: #94a3b8; }
+body[data-page="vapor"] .vapor-mbl-key-vap { background: #3b82f6; }
+body[data-page="vapor"] .vapor-mbl-pbar {
+    position: relative;
+    display: flex;
+    height: 22px;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    background: #f8fafc;
+    overflow: hidden;
+}
+body[data-page="vapor"] .vapor-mbl-pbar-air {
+    width: 0;
+    height: 100%;
+    background: #94a3b8;
+    transition: width 0.3s ease;
+}
+body[data-page="vapor"] .vapor-mbl-pbar-air[data-kind="total"] {
+    background: #64748b;
+}
+body[data-page="vapor"] .vapor-mbl-pbar-vap {
+    width: 0;
+    height: 100%;
+    background: #3b82f6;
+    transition: width 0.3s ease;
+}
+body[data-page="vapor"] .vapor-mbl-pbar-theory {
+    position: absolute;
+    top: -1px;
+    bottom: -1px;
+    width: 0;
+    border-left: 2px dashed #0f172a;
+}
+body[data-page="vapor"] .vapor-mbl-pbar-legend {
+    margin: 0;
+    font-size: 11px;
+    color: #475569;
+    font-variant-numeric: tabular-nums;
+    word-break: keep-all;
+}
+/* 입자 모형의 증발·응축 속도 (센서가 잰 값 아님) */
+body[data-page="vapor"] .vapor-mbl-rate {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+body[data-page="vapor"] .vapor-mbl-rate-head {
+    font-size: 12px;
+    font-weight: 600;
+    color: #334155;
+}
+body[data-page="vapor"] .vapor-mbl-rate-canvas {
+    display: block;
+    width: 100%;
+    height: 120px;
+    border: 1px solid #e2e8f0;
+    border-radius: 4px;
+    background: #f8fafc;
+}
+body[data-page="vapor"] .vapor-mbl-rate-readouts {
+    display: flex;
+    gap: 14px;
+    font-size: 12px;
+    color: #334155;
+}
+body[data-page="vapor"] .vapor-mbl-rate-readouts strong {
+    font-variant-numeric: tabular-nums;
+}
+/* 버튼 — 그 단계의 버튼 하나만 주 버튼 (vapor-mbl.js 가 .vapor-mbl-btn-primary 를 옮김) */
+body[data-page="vapor"] .vapor-mbl-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
 }
 body[data-page="vapor"] .vapor-mbl-btn {
     padding: 6px 10px;
@@ -3999,13 +4251,136 @@ body[data-page="vapor"] .vapor-mbl-btn:disabled {
     cursor: not-allowed;
 }
 body[data-page="vapor"] .vapor-mbl-btn-primary {
+    padding: 9px 16px;
     border-color: #ea580c;
     background: #ea580c;
     color: #fff;
-    font-weight: 600;
+    font-size: 14px;
+    font-weight: 700;
 }
 body[data-page="vapor"] .vapor-mbl-btn-primary:hover:not(:disabled) {
     background: #c2410c;
+}
+body[data-page="vapor"] .vapor-mbl-btn-small {
+    padding: 3px 8px;
+    font-size: 11px;
+}
+/* 온도계 모드 측정점 기록 — 지금 온도계 값 확인 */
+body[data-page="vapor"] .vapor-mbl-confirm {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    padding: 8px 10px;
+    border: 2px solid #f59e0b;
+    border-radius: 6px;
+    background: #fffbeb;
+    font-size: 13px;
+    font-weight: 600;
+    color: #78350f;
+}
+body[data-page="vapor"] .vapor-mbl-confirm-hint {
+    flex-basis: 100%;
+    margin: 0;
+    font-size: 11px;
+    font-weight: 400;
+    color: #78350f;
+    word-break: keep-all;
+}
+body[data-page="vapor"] .vapor-mbl-confirm-msg {
+    flex-basis: 100%;
+    margin: 0;
+    font-size: 12px;
+    font-weight: 700;
+    color: #9a3412;
+    word-break: keep-all;
+}
+body[data-page="vapor"] .vapor-mbl-confirm-msg:empty {
+    display: none;
+}
+/* 안전·무결성 안내 (과압 · 플라스크 속 62 °C · 갑자기 떨어짐) — 차분한 안내 한 줄씩 (경고색 아님) */
+body[data-page="vapor"] .vapor-mbl-notes {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+body[data-page="vapor"] .vapor-mbl-safety {
+    margin: 0;
+    padding: 6px 10px;
+    border: 1px solid #cbd5e1;
+    border-left: 4px solid #64748b;
+    border-radius: 4px;
+    background: #f8fafc;
+    color: #1e293b;
+    font-size: 12px;
+    line-height: 1.5;
+    word-break: keep-all;
+}
+/* 갑자기 떨어짐 안내의 [닫기] — 알림 영역 밖, 안내 바로 아래 왼쪽 (2026-12-11 검토 B-F9) */
+body[data-page="vapor"] .vapor-mbl-note-close {
+    align-self: flex-start;
+    margin-top: -4px;
+}
+body[data-page="vapor"] #vapor-mbl-t-input,
+body[data-page="vapor"] #vapor-mbl-confirm-t {
+    width: 84px;
+    padding: 5px 8px;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    font-size: 13px;
+    background: #fff;
+    box-sizing: border-box;
+    font-variant-numeric: tabular-nums;
+}
+body[data-page="vapor"] #vapor-mbl-t-input.is-dirty {
+    border-color: #f59e0b;
+    background: #fffbeb;
+}
+/* 묶음 (수조 온도 · 측정값) */
+body[data-page="vapor"] .vapor-mbl-block {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-top: 8px;
+    border-top: 1px solid #e2e8f0;
+}
+body[data-page="vapor"] .vapor-mbl-block-title {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 700;
+    color: #334155;
+}
+body[data-page="vapor"] .vapor-mbl-device-row,
+body[data-page="vapor"] .vapor-mbl-t-row,
+body[data-page="vapor"] .vapor-mbl-tsensor-block {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+}
+body[data-page="vapor"] .vapor-mbl-t-row label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #334155;
+}
+body[data-page="vapor"] .vapor-mbl-tmanual-block {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+body[data-page="vapor"] .vapor-mbl-device-name {
+    font-size: 12px;
+    font-weight: 600;
+    color: #334155;
+}
+body[data-page="vapor"] .vapor-mbl-tsensor-drift {
+    font-size: 12px;
+    color: #475569;
+    font-variant-numeric: tabular-nums;
+}
+body[data-page="vapor"] .vapor-mbl-tsensor-drift[data-state="warn"] {
+    color: #b45309;
+    font-weight: 600;
 }
 body[data-page="vapor"] .vapor-mbl-status {
     font-size: 12px;
@@ -4020,9 +4395,9 @@ body[data-page="vapor"] .vapor-mbl-device {
     color: #64748b;
 }
 body[data-page="vapor"] .vapor-mbl-error {
-    flex-basis: 100%;
     font-size: 12px;
     color: #b91c1c;
+    word-break: keep-all;
 }
 body[data-page="vapor"] .vapor-mbl-error:empty {
     display: none;
@@ -4030,6 +4405,9 @@ body[data-page="vapor"] .vapor-mbl-error:empty {
 body[data-page="vapor"] .vapor-mbl-note {
     font-size: 11px;
     color: #475569;
+}
+body[data-page="vapor"] .vapor-mbl-note:empty {
+    display: none;
 }
 /* 적용한 온도가 수조 최고 온도(60 °C)를 넘었을 때 (vapor-mbl.js refresh) */
 body[data-page="vapor"] .vapor-mbl-note[data-state="warn"] {
@@ -4043,58 +4421,41 @@ body[data-page="vapor"] .vapor-mbl-limit {
     color: #9a3412;
     white-space: nowrap;
 }
+body[data-page="vapor"] .vapor-mbl-t-hint {
+    font-size: 11px;
+    color: #475569;
+    word-break: keep-all;
+}
 body[data-page="vapor"] .vapor-mbl-warn {
-    flex-basis: 100%;
     font-size: 12px;
     font-weight: 600;
     color: #b45309;
+    word-break: keep-all;
 }
 body[data-page="vapor"] .vapor-mbl-warn:empty {
     display: none;
 }
-/* 압력이 일정해지기 전 안내 (경고가 아님 — 수조를 옮긴 직후의 작거나 음수인 값 설명) */
-body[data-page="vapor"] .vapor-mbl-warn[data-kind="info"] {
-    font-weight: 400;
-    color: #475569;
-}
-body[data-page="vapor"] .vapor-top-field input#vapor-mbl-t-input {
-    width: 84px;
-}
-body[data-page="vapor"] #vapor-mbl-t-input.is-dirty {
-    border-color: #f59e0b;
-    background: #fffbeb;
-}
-body[data-page="vapor"] .vapor-mbl-steps-row {
-    align-items: stretch;
-}
-body[data-page="vapor"] .vapor-mbl-step {
+/* 센서가 잰 값 — 센서 압력(기준보다 …)·'압력 일정'·1분 변화, 증기 압력(측정)·이론값 */
+body[data-page="vapor"] .vapor-mbl-sensor-line {
     display: flex;
     align-items: center;
-    gap: 8px;
     flex-wrap: wrap;
-    padding: 6px 10px;
-    border: 1px solid #fed7aa;
-    border-radius: 6px;
-    background: #fff7ed;
-}
-body[data-page="vapor"] .vapor-mbl-step-title {
-    font-size: 12px;
-    font-weight: 700;
-    color: #9a3412;
-    white-space: nowrap;
+    gap: 6px 10px;
 }
 body[data-page="vapor"] .vapor-mbl-readout {
     font-size: 12px;
     color: #334155;
-    white-space: nowrap;
 }
 body[data-page="vapor"] .vapor-mbl-readout strong {
-    font-size: 15px;
+    font-size: 17px;
     color: #0f172a;
     font-variant-numeric: tabular-nums;
 }
+body[data-page="vapor"] .vapor-mbl-ptotal-rise {
+    font-size: 12px;
+    color: #334155;
+}
 body[data-page="vapor"] .vapor-mbl-stab {
-    align-self: center;
     padding: 3px 10px;
     border-radius: 999px;
     background: #f1f5f9;
@@ -4105,6 +4466,123 @@ body[data-page="vapor"] .vapor-mbl-stab {
 body[data-page="vapor"] .vapor-mbl-stab[data-state="ok"]   { background: #dcfce7; color: #166534; }
 body[data-page="vapor"] .vapor-mbl-stab[data-state="wait"] { background: #fef3c7; color: #92400e; }
 body[data-page="vapor"] .vapor-mbl-stab[data-state="warn"] { background: #fee2e2; color: #991b1b; }
+/* '1분 전보다 +0.12 kPa' (최근 10 s 평균 − 1분 전 10 s 평균) */
+body[data-page="vapor"] .vapor-mbl-minute {
+    font-size: 12px;
+    color: #475569;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+body[data-page="vapor"] .vapor-mbl-minute:empty {
+    display: none;
+}
+/* 증기 압력 옆 이론값(기준 표) — 흐리게 (비교용, 흰 배경에서 대비 4.5:1 이상) */
+body[data-page="vapor"] .vapor-mbl-theory {
+    font-size: 11px;
+    color: #4b5563;
+    white-space: nowrap;
+}
+body[data-page="vapor"] .vapor-mbl-theory span {
+    font-variant-numeric: tabular-nums;
+}
+/* 증기 압력 (측정) — 화면의 증기 압력 숫자는 한 번에 하나 (vaporMblPvapView): 데워지는·식는 중에는 '—' + '다 데워지면 표시',
+   다 데워지면 숫자 + '이론값과의 차이 …', 온도계 모드에서 기록한 뒤에는 '기록한 값'. 옆 글은 경고색이 아님.
+   is-settling = 플라스크 속 온도를 모르고 압력이 아직 변하는 중 (흐리게) */
+body[data-page="vapor"] #vapor-mbl-pvap.is-settling {
+    color: #6b7280;
+    font-weight: 400;
+}
+body[data-page="vapor"] .vapor-mbl-pvap-note {
+    font-size: 11px;
+    font-weight: 600;
+    color: #475569;
+    font-variant-numeric: tabular-nums;
+}
+body[data-page="vapor"] .vapor-mbl-pvap-note:empty {
+    display: none;
+}
+/* 기록 뒤 평가 — 한 줄(늘 보임) + 접힌 '가능한 원인' (범위 안이면 원인 칸 없음) */
+body[data-page="vapor"] .vapor-mbl-assess {
+    font-size: 12px;
+    font-weight: 600;
+    color: #334155;
+    font-variant-numeric: tabular-nums;
+    word-break: keep-all;
+}
+body[data-page="vapor"] .vapor-mbl-assess:empty {
+    display: none;
+}
+body[data-page="vapor"] .vapor-mbl-assess[data-level="ok"] { color: #166534; }
+body[data-page="vapor"] .vapor-mbl-assess[data-level="outside"],
+body[data-page="vapor"] .vapor-mbl-assess[data-level="anomaly"] { color: #9a3412; }
+body[data-page="vapor"] .vapor-mbl-assess-causes {
+    font-size: 12px;
+    color: #334155;
+}
+body[data-page="vapor"] .vapor-mbl-assess-causes summary {
+    cursor: pointer;
+    color: #1d4ed8;
+    font-weight: 600;
+}
+body[data-page="vapor"] .vapor-mbl-assess-causes ul {
+    margin: 6px 0 0;
+    padding-left: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    word-break: keep-all;
+}
+/* 마무리 점검 (선택) — 버튼 + 설명 한 줄 + 결과 줄 */
+body[data-page="vapor"] .vapor-mbl-closing-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+}
+body[data-page="vapor"] .vapor-mbl-closing-row .vapor-mbl-note {
+    flex: 1 1 220px;
+    word-break: keep-all;
+}
+body[data-page="vapor"] .vapor-mbl-closing-result {
+    font-size: 12px;
+    font-weight: 600;
+    color: #334155;
+    word-break: keep-all;
+}
+body[data-page="vapor"] .vapor-mbl-closing-result:empty {
+    display: none;
+}
+body[data-page="vapor"] .vapor-mbl-closing-result[data-level="ok"] { color: #166534; }
+body[data-page="vapor"] .vapor-mbl-closing-result[data-level="low"] { color: #9a3412; }
+/* 준비 점검 · 교사용 세부값 (접는 묶음) */
+body[data-page="vapor"] .vapor-mbl-checklist {
+    padding-top: 8px;
+    border-top: 1px solid #e2e8f0;
+    font-size: 12px;
+    color: #334155;
+}
+body[data-page="vapor"] .vapor-mbl-checklist summary {
+    cursor: pointer;
+    font-weight: 700;
+}
+body[data-page="vapor"] .vapor-mbl-checklist ul {
+    margin: 6px 0 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+body[data-page="vapor"] .vapor-mbl-checklist label {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    cursor: pointer;
+    word-break: keep-all;
+}
+body[data-page="vapor"] .vapor-mbl-checklist input {
+    margin-top: 2px;
+}
 body[data-page="vapor"] .vapor-mbl-teacher {
     font-size: 11px;
     color: #475569;
@@ -4125,13 +4603,140 @@ body[data-page="vapor"] .vapor-mbl-teacher-body strong {
 body[data-page="vapor"] .vapor-mbl-formula {
     flex-basis: 100%;
     color: #64748b;
+    word-break: keep-all;
 }
-/* T+P 카드 — 센서 모드 안내 (기준 기록 전 / 보정값) */
-body[data-page="vapor"] .vapor-tp-pressure-note {
+/* '지금 할 일' 한 줄 (vapor-mbl.js vaporMblNextStep) — data-kind: todo(파랑)·wait(노랑)·done(초록)·warn(빨강).
+   색과 함께 머리표('지금 할 일')·문구가 상태를 말함 */
+body[data-page="vapor"] .vapor-mbl-next {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 9px 12px;
+    border: 1px solid #bfdbfe;
+    border-left: 4px solid #2563eb;
+    border-radius: 6px;
+    background: #eff6ff;
+    color: #1e3a8a;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.5;
+    word-break: keep-all;
+}
+body[data-page="vapor"] .vapor-mbl-next-label {
+    flex: 0 0 auto;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: #2563eb;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+body[data-page="vapor"] .vapor-mbl-next[data-kind="wait"] {
+    border-color: #fde68a;
+    border-left-color: #d97706;
+    background: #fffbeb;
+    color: #78350f;
+}
+body[data-page="vapor"] .vapor-mbl-next[data-kind="wait"] .vapor-mbl-next-label { background: #b45309; }
+body[data-page="vapor"] .vapor-mbl-next[data-kind="done"] {
+    border-color: #bbf7d0;
+    border-left-color: #16a34a;
+    background: #f0fdf4;
+    color: #14532d;
+}
+body[data-page="vapor"] .vapor-mbl-next[data-kind="done"] .vapor-mbl-next-label { background: #15803d; }
+body[data-page="vapor"] .vapor-mbl-next[data-kind="warn"] {
+    border-color: #fecaca;
+    border-left-color: #dc2626;
+    background: #fef2f2;
+    color: #7f1d1d;
+}
+body[data-page="vapor"] .vapor-mbl-next[data-kind="warn"] .vapor-mbl-next-label { background: #b91c1c; }
+/* 화면 낭독기 전용 (보이지 않음) */
+body[data-page="vapor"] .vapor-mbl-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+}
+/* 다음에 누를 버튼 — 버튼 둘레 고리 (색만이 아니라 모양으로, '지금 할 일' 줄이 버튼 이름도 말함).
+   움직임 줄이기 설정이면 깜박이지 않고 고리만 */
+body[data-page="vapor"] .vapor-mbl-btn.is-next:not(:disabled) {
+    box-shadow: 0 0 0 2px #fff, 0 0 0 5px #2563eb;
+    animation: vapor-mbl-next-pulse 1.6s ease-in-out infinite;
+}
+@keyframes vapor-mbl-next-pulse {
+    0%, 100% { box-shadow: 0 0 0 2px #fff, 0 0 0 5px #2563eb; }
+    50%      { box-shadow: 0 0 0 2px #fff, 0 0 0 5px rgba(37, 99, 235, 0.3); }
+}
+@media (prefers-reduced-motion: reduce) {
+    body[data-page="vapor"] .vapor-mbl-btn.is-next:not(:disabled) {
+        animation: none;
+    }
+}
+/* 센서 압력–시간 그래프 (최근 10분) */
+body[data-page="vapor"] .vapor-mbl-graph {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-top: 10px;
+    border-top: 1px solid #e2e8f0;
+}
+body[data-page="vapor"] .vapor-mbl-graph-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 12px;
+}
+body[data-page="vapor"] .vapor-mbl-graph-legend {
+    font-size: 11px;
+    color: #475569;
+    word-break: keep-all;
+}
+body[data-page="vapor"] #vapor-mbl-btn-log {
+    margin-left: auto;
+}
+body[data-page="vapor"] .vapor-mbl-graph-canvas {
     display: block;
-    margin: -2px 0 4px;
-    font-size: 10px;
-    color: #9a3412;
+    width: 100%;
+    height: 200px;
+    border: 1px solid #e2e8f0;
+    border-radius: 4px;
+    background: #fff;
+}
+/* 좁은 화면 (≤ 760 px) — 두 칸을 한 줄로 쌓음 ('지금 할 일' 카드가 먼저, 입자 그림은 그 아래) */
+@media (max-width: 760px) {
+    body[data-page="vapor"] .vapor-mbl-panel {
+        padding: 10px;
+    }
+    body[data-page="vapor"] .vapor-mbl-main {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    body[data-page="vapor"] .vapor-mbl-card {
+        order: -1;
+        max-width: none;
+        flex-basis: auto;
+    }
+    body[data-page="vapor"] .vapor-mbl-flask {
+        flex-basis: auto;
+    }
+    body[data-page="vapor"] .vapor-mbl-steps li {
+        padding: 3px 9px;
+        font-size: 11px;
+    }
+    body[data-page="vapor"] .vapor-mbl-steps li[data-state="current"] {
+        padding: 2px 8px;
+    }
+    body[data-page="vapor"] .vapor-mbl-graph-canvas {
+        height: 170px;
+    }
 }
 
 /* ========== Vapor 페이지 반응형 (fixup 13 + 15c + 15h + 15k) ========== */

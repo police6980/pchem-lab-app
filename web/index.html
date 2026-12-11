@@ -415,7 +415,7 @@
                 저장되고, AI 튜터 호출 시 Anthropic API(api.anthropic.com)로만 전송됩니다.
                 브라우저를 완전히 닫으면 지워지지만, '닫은 탭 다시 열기'나 브라우저의 이전 세션 복원으로
                 다시 열면 키가 남아 있을 수 있습니다. 공용 컴퓨터에서는 체험을 마친 뒤 [삭제]를 누르세요
-                (실험 화면 AI 튜터 ⚙ 설정의 [키 삭제]로도 지울 수 있습니다).
+                (보일 법칙·증기 압력 실험 화면에서는 AI 튜터 ⚙ 설정의 [키 삭제]로도 지울 수 있습니다).
                 실험을 새 탭으로 열면 키를 다시 입력해야 할 수 있습니다.
                 <strong>API 키 없이도 실험은 모두 사용 가능하지만 AI 튜터 기능은 비활성됩니다.</strong>
             </p>
@@ -541,8 +541,16 @@
         const clearBtn = document.getElementById('api-key-clear');
         const statusEl = document.getElementById('api-key-status');
 
+        // sessionStorage 는 사생활 보호 설정·쿠키 차단에서 접근만 해도 오류를 낼 수 있음 — 막혀 있으면 안내하고 계속
+        const STORAGE_BLOCKED_TEXT = '이 브라우저에서는 키를 저장할 수 없습니다 (저장 공간이 막혀 있음 — 브라우저의 쿠키·사이트 데이터 차단 설정을 확인하세요)';
+        function storageGet() { try { return sessionStorage.getItem(API_KEY_STORAGE); } catch (e) { return undefined; } }
         function renderStatus() {
-            const saved = sessionStorage.getItem(API_KEY_STORAGE);
+            const saved = storageGet();
+            if (saved === undefined) {
+                statusEl.textContent = STORAGE_BLOCKED_TEXT;
+                statusEl.className = 'api-key-status empty';
+                return;
+            }
             if (saved) {
                 const masked = 'sk-ant-...' + saved.slice(-6);
                 statusEl.textContent = `✓ 저장됨 (${masked})`;
@@ -558,7 +566,12 @@
                 alert('유효한 Anthropic API 키 형식(sk-ant-...)이 아닙니다.');
                 return;
             }
-            sessionStorage.setItem(API_KEY_STORAGE, val);
+            try {
+                sessionStorage.setItem(API_KEY_STORAGE, val);
+            } catch (e) {
+                alert(STORAGE_BLOCKED_TEXT + '.');
+                return;
+            }
             keyInput.value = '';
             renderStatus();
         });
@@ -571,7 +584,7 @@
         });
         clearBtn.addEventListener('click', () => {
             if (!confirm('저장된 API 키를 삭제할까요?')) return;
-            sessionStorage.removeItem(API_KEY_STORAGE);
+            try { sessionStorage.removeItem(API_KEY_STORAGE); } catch (e) { /* 막혀 있으면 지울 것도 없음 */ }
             renderStatus();
         });
         renderStatus();

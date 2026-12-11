@@ -404,10 +404,17 @@ function vaporAdvanceFrame(world, frameDtSec) {
     return ran;
 }
 const VAPOR_KELVIN = 273.15;
+// followTemperature (센서 모드 — 센서 압력으로 계산한 플라스크 속 온도를 따라감, 2026-12-11): 이보다 작은 변화는 무시.
+// 센서 잡음(0.05 °C 안팎)마다 속력을 다시 맞추지 않게. 무시한 변화는 쌓여서 이 값을 넘을 때 한꺼번에 반영됨.
+const VAPOR_FOLLOW_MIN_DT_C = 0.05;
 
 // ── 이론 p_vap 보간 (실측 표 기반) ──
 // 표 범위 밖은 null (이론값 없음). 이전엔 양 끝값으로 고정해 0 °C 에 25 °C 값(3.17 kPa),
 // 90 °C 에 70 °C 값을 '이론값'으로 내보냈고 그 값이 AI 튜터 맥락에도 들어갔음.
+// 눈금 사이 = ln P 가 1/T(K) 에 직선 (Clausius–Clapeyron 꼴, 2026-12-11). 표의 점에서는 표 값 그대로.
+// 그 전에는 P 를 T 에 직선으로 이었는데, P(T) 가 아래로 볼록해서 눈금 가운데에서 값이 0.7–1.2 % 크게 나왔다
+// (예: 43 °C 8.71 → 8.64 kPa, 22.5 °C 2.755 → 2.727 kPa — 물의 실제 값 8.65·2.73 에 가까워짐).
+// 실측에서 수조 온도는 눈금(5 °C 간격)에 딱 맞지 않으므로, 그 차이가 '측정값이 기준보다 낮다'로 보이던 것을 없앰.
 function vaporInterpolatePvap(table, T_celsius) {
     if (!Array.isArray(table) || table.length === 0) return null;
     if (!Number.isFinite(T_celsius)) return null;
@@ -416,8 +423,15 @@ function vaporInterpolatePvap(table, T_celsius) {
         const [T0, P0] = table[i];
         const [T1, P1] = table[i + 1];
         if (T_celsius >= T0 && T_celsius <= T1) {
-            const t = (T_celsius - T0) / (T1 - T0);
-            return P0 + t * (P1 - P0);
+            if (T_celsius === T0) return P0;                       // 표의 점 = 표 값 그대로 (exp(log P) 의 끝자리 오차 없이)
+            if (T_celsius === T1) return P1;
+            if (!(P0 > 0) || !(P1 > 0)) {                          // ln 을 쓸 수 없는 표 (0 이하 값) — 직선
+                const t = (T_celsius - T0) / (T1 - T0);
+                return P0 + t * (P1 - P0);
+            }
+            const x0 = 1 / (T0 + VAPOR_KELVIN), x1 = 1 / (T1 + VAPOR_KELVIN), x = 1 / (T_celsius + VAPOR_KELVIN);
+            const t = (x - x0) / (x1 - x0);
+            return Math.exp(Math.log(P0) + t * (Math.log(P1) - Math.log(P0)));
         }
     }
     return null;
@@ -579,6 +593,18 @@ class VaporWorld {
         // 압력·rate 통계 = (가시 + ghost) × ρ = 가시 등가 → 잡음 ∝ 1/√(N_vis/ρ).
         // 표면 사건 자리 수 N_s = 가시 표면 + ghost 표면 (ghost_surface_count) — 증발 사건률 식의 N_s.
         this.ghostVisibleRatio = Math.min(1, Math.max(1e-3, cfg.ghost_gas_visible_ratio ?? 0.05));
+        // 표면 사건 표시 비율 q (2026-12-11, event_mark_fraction) — 가시 증발·응축 사건 가운데 화살표·형광 표시
+        //   (막 나온 노란 입자, 응축한 분홍 자리) 를 붙이는 비율. 동시에 보이는 표시 수 = 사건률 × 표시 시간이라
+        //   전부 표시하면 55 °C 위에서 표면이 화살표 벽·분홍 띠가 됐음 (65 °C 측정: 화살표 약 145·분홍 약 140·노란 입자 약 100 개).
+        //   · 모든 온도에서 같은 비율 → 표시 수는 그대로 사건률에 비례 (뜨거울수록 화살표가 많음)
+        //   · 증발·응축에 같은 비율 → 평형에서 위·아래 화살표 수가 같음
+        //   · 입자 수·압력·증발/응축 속도(숫자·그래프)는 표시와 무관 — 모든 사건을 그대로 셈
+        //   · 난수를 쓰지 않고 사건마다 q 를 더해 1 을 넘을 때 표시 → 물리 난수열이 q 와 무관 (같은 시드 = 같은 궤적)
+        //   키가 없으면 1 (전부 표시, 2026-11-28 동결본과 같음). 처음 사건은 표시되게 1 − q 에서 시작.
+        this.eventMarkFraction = Math.min(1, Math.max(0, Number(cfg.event_mark_fraction ?? 1)));
+        if (!Number.isFinite(this.eventMarkFraction)) this.eventMarkFraction = 1;
+        this._evapMarkAcc = 1 - this.eventMarkFraction;
+        this._condMarkAcc = 1 - this.eventMarkFraction;
         this.ghostSurfaceCount = Math.max(0, Math.round(cfg.ghost_surface_count ?? 800));
         this.ghostGasParticles = [];
         this._ghostEvapWin = 0;
@@ -740,6 +766,23 @@ class VaporWorld {
         // fixup 15a redo v4 — T 변경 시 화살표 손대지 X (자연 fade 로 1초 내 정리)
     }
 
+    // 온도를 조금씩 따라가기 (센서 모드, 2026-12-11) — 앱이 약 2 Hz 로 '센서 압력으로 계산한 플라스크 속 온도'를 넘김.
+    // setTemperature 와 같은 물리 (기체 속력 × √(T_new/T_old), 온도에 따른 값 갱신) 이지만
+    // 평형 판정 상태·판정 대기 시각·증발/응결 속도 버퍼는 건드리지 않는다 — 매번 지우면 온도가 천천히 오르는 동안
+    // 속도 곡선이 끊기고 판정이 영영 다시 시작됨. |ΔT| < VAPOR_FOLLOW_MIN_DT_C 는 무시 (잡음).
+    // 반환: 반영했으면 true. setTemperature 의 뜻(시뮬레이션 모드의 '새 실험 조건')은 그대로.
+    followTemperature(T_celsius) {
+        const T = Number(T_celsius);
+        if (!Number.isFinite(T) || T + VAPOR_KELVIN <= 0) return false;
+        if (Math.abs(T - this.T_celsius) < VAPOR_FOLLOW_MIN_DT_C) return false;
+        const scale = Math.sqrt((T + VAPOR_KELVIN) / (this.T_celsius + VAPOR_KELVIN));
+        this.T_celsius = T;
+        for (const g of this.gasParticles) { g.vx *= scale; g.vy *= scale; }
+        for (const g of this.ghostGasParticles) { g.vx *= scale; g.vy *= scale; }
+        this._applyTemperatureState();
+        return true;
+    }
+
     // 표면 입자 1개당 증발 사건률 [/s] (vapor-app.js 콘솔 로그에서 사용). 2026-11-27: Hertz–Knudsen 값 (위 유도).
     evapRatePerParticlePerSec() {
         return this._evapRate;
@@ -884,6 +927,21 @@ class VaporWorld {
         }
     }
 
+    // 이번 가시 사건에 표시(화살표·형광)를 붙일지 — 누적값에 q 를 더해 1 을 넘으면 표시하고 1 을 뺌
+    // (q = 0.4 → 5 사건에 2 번, 고르게). accKey = "_evapMarkAcc" | "_condMarkAcc" (증발·응축 따로 셈).
+    _takeMark(accKey) {
+        const q = this.eventMarkFraction;
+        if (q >= 1) return true;
+        if (q <= 0) return false;
+        const v = this[accKey] + q;
+        if (v >= 1 - 1e-9) {
+            this[accKey] = v - 1;
+            return true;
+        }
+        this[accKey] = v;
+        return false;
+    }
+
     // 증발 — 표면 사건 자리 N_s 개가 각각 사건률 r_e 의 독립 Poisson 과정 = 전체 Poisson(r_e·N_s·dt).
     // (이전: 매 frame 880 자리마다 Bernoulli 게이트 — 같은 과정, dt 가 크면 사건 수가 조금 모자랐음)
     _evaporate(dt) {
@@ -909,16 +967,18 @@ class VaporWorld {
 
     // 가시 Gas spawn — 표면 입자 자리에서 유출 MB 분포로 (2026-11-27: 이전 [gas_spawn_KE_min, max] 균등·T 무관)
     // 떠난 자리는 액체 속 다른 분자가 채운 것으로 보고 표면 입자를 새로 만듦 (색·위상 새로).
+    // 표시(위 화살표 + 노란 형광 = birth_time)는 사건의 event_mark_fraction 만 — 나머지는 birth_time null (보통 색으로 나옴).
     _spawnGasFromSurface(idx) {
         const sp = this.surfaceParticles[idx];
         const { vx, vy } = vaporSampleEffusionVelocity(this._sigma);
+        const marked = this._takeMark("_evapMarkAcc");
         this.gasParticles.push({
             x: sp.x, y: sp.y - this.gasRadius - 1,
             vx, vy,
-            birth_time: performance.now(),
+            birth_time: marked ? performance.now() : null,
         });
         this._evapWin++;
-        this._addFlash(sp.x, sp.y, this.cfg.evap_flash_color || "#2563EB", "up");
+        if (marked) this._addFlash(sp.x, sp.y, this.cfg.evap_flash_color || "#2563EB", "up");
         this.surfaceParticles[idx] = this._makeSurfaceParticle(sp.x0, sp.y0);
     }
 
@@ -1067,7 +1127,7 @@ class VaporWorld {
         const condColor = this.cfg.cond_flash_color || "#EA580C";
         const cellSize = 2 * this.r;
 
-        // Visible 가스 — flash + cond highlight 마커 (제자리 압축, 순서 유지)
+        // Visible 가스 — flash + cond highlight 마커 (제자리 압축, 순서 유지). 마커는 _takeMark 가 고른 사건만
         const gas = this.gasParticles;
         let w = 0;
         for (let i = 0; i < gas.length; i++) {
@@ -1075,16 +1135,18 @@ class VaporWorld {
             if (g.vy > 0 && g.y >= floor) {
                 if (Math.random() < s) {
                     this._condWin++;
-                    this._addFlash(g.x, liquidTop, condColor, "down");
-                    const colIdx = Math.floor((g.x - this.box.x) / cellSize);
-                    const sp = this.surfaceParticles[
-                        Math.max(0, Math.min(this.surfaceParticles.length - 1, colIdx))
-                    ];
-                    if (sp) {
-                        this.condenseHighlights.push({
-                            x: sp.x0, y: sp.y0,
-                            t_start: performance.now(),
-                        });
+                    if (this._takeMark("_condMarkAcc")) {   // 표시(아래 화살표 + 분홍 자리)는 사건의 event_mark_fraction 만
+                        this._addFlash(g.x, liquidTop, condColor, "down");
+                        const colIdx = Math.floor((g.x - this.box.x) / cellSize);
+                        const sp = this.surfaceParticles[
+                            Math.max(0, Math.min(this.surfaceParticles.length - 1, colIdx))
+                        ];
+                        if (sp) {
+                            this.condenseHighlights.push({
+                                x: sp.x0, y: sp.y0,
+                                t_start: performance.now(),
+                            });
+                        }
                     }
                     continue;
                 }
@@ -1260,21 +1322,28 @@ class VaporWorld {
             }
         }
 
-        // 콘솔 — 가시 기체 평균 속력 (이론 v̄ = σ√(π/2) ∝ √T 와 비교용)
-        let dbg = "";
-        if (this.gasParticles.length > 0) {
-            let sum = 0;
-            for (const g of this.gasParticles) sum += Math.hypot(g.vx, g.vy);
-            dbg = ` · v̄=${(sum / this.gasParticles.length).toFixed(0)}px/s (MB ${this.gasMeanSpeedPxPerSec.toFixed(0)})`;
+        // 1 s 진단 줄 ([Vapor] T=… evap=… cond=…) — 주소에 ?debug(=1) 이 있을 때만 (2026-12-11: 기본은 끔 — 참여자 화면의
+        // 개발자 도구 콘솔이 1 초에 한 줄씩 차던 것. 코드는 보관 — 성능·물리 점검 때 켬)
+        if (this._statsLog === undefined) {
+            this._statsLog = typeof location !== "undefined" && /[?&]debug(=|&|$)/.test(String(location.search || ""));
         }
-        const eqTag = (this._equilibriumState === "confirmed") ? " · 평형 확정 ★"
-                    : (this._equilibriumState === "detected") ? " · 평형 감지"
-                    : (this._equilibriumState === "exited")   ? " · 평형 이탈"
-                    : (this._equilibriumState === "near")     ? " · 평형 근접"
-                    : "";
-        const Pth = this.theoreticalPVap_kPa;
-        const PthTag = (typeof Pth === "number") ? ` (기준 표 ${Pth.toFixed(2)})` : "";
-        console.log(`[Vapor] T=${this.T_celsius.toFixed(0)}°C · evap=${evapRaw.toFixed(2)}/s (ema=${this.evapEMA.toFixed(2)}) · cond=${condRaw.toFixed(2)}/s (ema=${this.condEMA.toFixed(2)}) · gas=${this.gasParticles.length}+ghost ${this.ghostGasParticles.length} · P=${this.pressureKPa.toFixed(2)}kPa${PthTag}${dbg}${eqTag}`);
+        if (this._statsLog) {
+            // 콘솔 — 가시 기체 평균 속력 (이론 v̄ = σ√(π/2) ∝ √T 와 비교용)
+            let dbg = "";
+            if (this.gasParticles.length > 0) {
+                let sum = 0;
+                for (const g of this.gasParticles) sum += Math.hypot(g.vx, g.vy);
+                dbg = ` · v̄=${(sum / this.gasParticles.length).toFixed(0)}px/s (MB ${this.gasMeanSpeedPxPerSec.toFixed(0)})`;
+            }
+            const eqTag = (this._equilibriumState === "confirmed") ? " · 평형 확정 ★"
+                        : (this._equilibriumState === "detected") ? " · 평형 감지"
+                        : (this._equilibriumState === "exited")   ? " · 평형 이탈"
+                        : (this._equilibriumState === "near")     ? " · 평형 근접"
+                        : "";
+            const Pth = this.theoreticalPVap_kPa;
+            const PthTag = (typeof Pth === "number") ? ` (기준 표 ${Pth.toFixed(2)})` : "";
+            console.log(`[Vapor] T=${this.T_celsius.toFixed(0)}°C · evap=${evapRaw.toFixed(2)}/s (ema=${this.evapEMA.toFixed(2)}) · cond=${condRaw.toFixed(2)}/s (ema=${this.condEMA.toFixed(2)}) · gas=${this.gasParticles.length}+ghost ${this.ghostGasParticles.length} · P=${this.pressureKPa.toFixed(2)}kPa${PthTag}${dbg}${eqTag}`);
+        }
 
         this._evapWin = 0;
         this._condWin = 0;
@@ -1495,6 +1564,7 @@ function vaporHexToRgba(hex, alpha) {
     return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
+// 범례 = 증발·응축 (시뮬레이션 모드·센서 모드 같은 말 — 2026-12-11 2단계에서 센서 모드의 '응결'을 '응축'으로 통일)
 function drawVaporRateGraph2D(ctx, world, cfg, W, H) {
     const evapColor = cfg.rate_color_evap || "#2563EB";
     const condColor = cfg.rate_color_cond || "#EA580C";

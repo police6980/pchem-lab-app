@@ -1,8 +1,8 @@
 // Entry point - boot and overall orchestration
 
-// Responsive Step 1 — pre-collapse both sidebars on narrow viewports so
-// they don't flash visible before the user sees the drawer UI. Runs at
-// defer-script execution time (before DOMContentLoaded, before first paint).
+// Responsive Step 1 — 좁은 화면(1600px 미만)에서 AI 튜터 창을 접어 둔다. 네 페이지의 <body> 바로 뒤 인라인 스크립트가
+// 같은 기준으로 먼저 접고 (defer 인 이 파일은 첫 화면이 그려진 뒤에 돌 수 있어 창이 잠깐 보였다 접혔음 — 2026-12-11),
+// 여기서는 같은 상태를 다시 맞춘다. 기준을 바꾸면 네 HTML 의 인라인도 함께 (tests/page-boot-test.js 가 어긋남을 잡음).
 const _narrowViewport = window.innerWidth < 1600;
 document.body.classList.toggle("sidebar-collapsed", _narrowViewport);
 document.body.classList.toggle("adv-sidebar-collapsed", _narrowViewport);
@@ -121,6 +121,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
     } catch (e) {
         console.error("[boot] 초기화 실패:", e);
-        showBootError(`페이지 초기화 중 오류가 발생했습니다: ${e?.message || e}. 새로고침 후에도 반복되면 담당 교수자에게 알려주세요.`);
+        showBootError(`페이지 초기화 중 오류가 발생했습니다: ${e?.message || e}. 새로고침한 뒤에도 되풀이되면 웹앱 주소를 알려 준 연구진에게 알려 주세요.`);
     }
 });

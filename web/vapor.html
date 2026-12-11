@@ -6,27 +6,33 @@
     <title>CAST — 증기 압력의 동적 평형</title>
     <!-- ?v= = 캐시 무효화 (옛 main.js 캐시 + 새 페이지 파일 → 중복 선언으로 빈 화면 방지). 로컬 js·css 모두 같은 값,
          동결·배포 때 네 페이지(boyle·vapor·dalton·particles)를 함께 올림 — tests/page-boot-test.js 가 빠짐·어긋남을 잡음. vendor/ 는 경로에 버전 -->
-    <link rel="stylesheet" href="css/style.css?v=2026-11-28">
+    <link rel="stylesheet" href="css/style.css?v=2026-12-11">
     <!-- defer 로드. docx(보일 보고서 전용)는 로드하지 않음. godirect = Vernier 센서 모드 (버전 고정) -->
     <script src="vendor/p5@1.11.2/lib/p5.min.js" defer></script>
     <script src="vendor/@vernier/godirect@1.8.3/dist/godirect.min.umd.js" defer></script>
-    <script src="js/simulation.js?v=2026-11-28" defer></script>
-    <script src="js/renderer.js?v=2026-11-28" defer></script>
-    <script src="js/protocol.js?v=2026-11-28" defer></script>
-    <script src="js/serial.js?v=2026-11-28" defer></script>
-    <script src="js/vernier.js?v=2026-11-28" defer></script>
-    <script src="js/logger.js?v=2026-11-28" defer></script>
-    <script src="js/tutor.js?v=2026-11-28" defer></script>
-    <script src="js/ui.js?v=2026-11-28" defer></script>
-    <script src="js/vapor.js?v=2026-11-28" defer></script>
-    <script src="js/vapor-mbl.js?v=2026-11-28" defer></script>
-    <script src="js/vapor-tutor.js?v=2026-11-28" defer></script>
-    <script src="js/vapor-app.js?v=2026-11-28" defer></script>
-    <script src="js/main.js?v=2026-11-28" defer></script>
+    <script src="js/simulation.js?v=2026-12-11" defer></script>
+    <script src="js/renderer.js?v=2026-12-11" defer></script>
+    <script src="js/protocol.js?v=2026-12-11" defer></script>
+    <script src="js/serial.js?v=2026-12-11" defer></script>
+    <script src="js/vernier.js?v=2026-12-11" defer></script>
+    <script src="js/logger.js?v=2026-12-11" defer></script>
+    <script src="js/tutor.js?v=2026-12-11" defer></script>
+    <script src="js/ui.js?v=2026-12-11" defer></script>
+    <script src="js/vapor.js?v=2026-12-11" defer></script>
+    <script src="js/vapor-mbl.js?v=2026-12-11" defer></script>
+    <script src="js/vapor-tutor.js?v=2026-12-11" defer></script>
+    <script src="js/vapor-app.js?v=2026-12-11" defer></script>
+    <script src="js/main.js?v=2026-12-11" defer></script>
     <!-- fixup 17a 의 <head> 인라인 접힘 스크립트 삭제 — <body> 생성 전에 실행돼 1600px 미만에서
-         매번 TypeError (document.body = null). 같은 동작을 main.js 상단(_narrowViewport)이 수행. -->
+         매번 TypeError (document.body = null). 같은 동작을 main.js 상단(_narrowViewport)이 수행.
+         2026-12-11: main.js 는 defer 라 첫 화면 뒤에 돌 수 있어 창이 잠깐 보였다 접혔음 → <body> 바로 뒤 인라인으로 먼저 접음 (네 페이지 공통). -->
 </head>
 <body data-page="vapor">
+    <script>
+      // 좁은 화면(1600px 미만)에서는 AI 튜터 창을 접힌 상태로 처음 그린다 — main.js 의 _narrowViewport 와 같은 기준.
+      // <body> 바로 뒤라 document.body 가 있고, 화면이 처음 그려지기 전에 실행된다 (defer 인 main.js 는 그 뒤에 돈다).
+      if (window.innerWidth < 1600) document.body.classList.add("sidebar-collapsed", "adv-sidebar-collapsed");
+    </script>
     <nav class="page-nav">
         <a href="index.html" class="nav-home" title="홈으로 돌아가기">🏠 홈으로</a>
         <h1 class="page-title">CAST — 증기 압력의 동적 평형</h1>
@@ -43,8 +49,8 @@
 
         <!-- ====== 위쪽 가로 영역 (fixup 15h — 사이드바 변신, 2 row layout) ====== -->
         <section id="vapor-top-control" class="vapor-top-control" aria-label="실험 제어 + 측정 모드">
-            <!-- Row 1: 실험 설정 + 시작/리셋 + 보조 정보 -->
-            <div class="vapor-top-control-row">
+            <!-- Row 1: 실험 설정 + 시작/리셋 + 보조 정보 (시뮬레이션 모드에서만 — 센서 모드의 입자 그림은 250 mL 플라스크 · 물 10 mL 로 그림) -->
+            <div id="vapor-setup-row" class="vapor-top-control-row">
                 <span class="vapor-top-control-label">실험 설정</span>
                 <div class="vapor-top-field">
                     <label for="vapor-v-flask">플라스크</label>
@@ -95,77 +101,258 @@
                     시뮬레이션: 온도를 입력하고 [실험 시작]을 누르세요.
                 </p>
             </div>
+        </section>
 
-            <!-- Row 3~5: Vernier 센서 측정 (📡 Vernier 센서 모드에서만 표시, web/js/vapor-mbl.js).
-                 ① 기준(T₀·P₀) → ② 온도별 측정. 보정: P_air(T) = (P₀ − P_vap(T₀))·T/T₀, P_vap = 전체 압력 − P_air -->
-            <div id="vapor-mbl-panel" class="vapor-mbl-panel" hidden>
-                <div class="vapor-top-control-row">
-                    <span class="vapor-top-control-label">센서 연결</span>
-                    <button type="button" id="vapor-mbl-connect-ble" class="vapor-mbl-btn" title="Vernier Go Direct 기체 압력 센서를 블루투스로 연결">📡 블루투스로 연결</button>
-                    <button type="button" id="vapor-mbl-connect-usb" class="vapor-mbl-btn" title="Vernier Go Direct 기체 압력 센서를 USB 케이블로 연결">🔌 USB로 연결</button>
-                    <button type="button" id="vapor-mbl-disconnect" class="vapor-mbl-btn" hidden>✖ 연결 해제</button>
-                    <span id="vapor-mbl-status" class="vapor-mbl-status" data-state="off">연결 안 됨</span>
-                    <span id="vapor-mbl-device" class="vapor-mbl-device"></span>
-                    <span id="vapor-mbl-error" class="vapor-mbl-error" role="alert"></span>
-                </div>
-                <div class="vapor-top-control-row">
-                    <span class="vapor-top-control-label">온도</span>
-                    <div class="vapor-top-field">
-                        <label for="vapor-mbl-t-input">온도계 값</label>
-                        <div class="vapor-top-field-number-row">
-                            <input type="number" id="vapor-mbl-t-input" min="0" max="100" step="0.1"
-                                   inputmode="decimal" placeholder="예: 22.5" aria-label="온도계 값 (°C)"
-                                   aria-describedby="vapor-mbl-t-limit">
-                            <span class="vapor-field-unit">°C</span>
+        <!-- ====== Vernier 센서 측정 (📡 Vernier 센서 모드에서만 표시 — web/js/vapor-mbl.js, 입자 그림은 vapor-app.js) ======
+             2026-12-11 개편: 한 화면에 플라스크 속 입자(센서 압력으로 계산한 플라스크 속 온도를 따라감)와 실측, 늘 '지금 할 일' 하나.
+             ① 실온 기준(T₀·P₀) → 수조 40·50·60 °C. 보정: P_air(T) = (P₀ − P_vap(T₀))·T/T₀, P_vap = 센서 압력 − P_air(수조 온도) -->
+        <section id="vapor-mbl-panel" class="vapor-mbl-panel" aria-label="Vernier 센서 측정" hidden>
+            <!-- 단계 막대 (vaporMblSteps) — 제안일 뿐, 다른 온도의 측정점도 기록할 수 있음 -->
+            <ol id="vapor-mbl-steps" class="vapor-mbl-steps" aria-label="실험 단계">
+                <li data-step="prep" data-state="current" aria-current="step">준비</li>
+                <li data-step="connect" data-state="todo">센서 연결</li>
+                <li data-step="base" data-state="todo">실온 기준</li>
+                <li data-step="t40" data-state="todo">40 °C</li>
+                <li data-step="t50" data-state="todo">50 °C</li>
+                <li data-step="t60" data-state="todo">60 °C</li>
+                <li data-step="result" data-state="todo">결과</li>
+            </ol>
+
+            <div class="vapor-mbl-main">
+                <!-- 왼쪽: 플라스크 속 (입자 = 수증기만, 공기는 압력 막대의 '공기 몫') -->
+                <section class="vapor-mbl-flask" aria-label="플라스크 속">
+                    <header class="vapor-mbl-flask-head">
+                        <h3>플라스크 속</h3>
+                        <span class="vapor-mbl-flask-sub">입자 = 수증기 · 공기는 아래 압력 막대에</span>
+                    </header>
+                    <p id="vapor-mbl-flask-note" class="vapor-mbl-flask-note">수조 온도가 들어오면 입자가 움직이기 시작합니다.</p>
+                    <div id="vapor-mbl-canvas-ct" class="vapor-canvas-container vapor-mbl-canvas-ct">
+                        <div class="vapor-canvas-placeholder">
+                            <div class="vapor-sim-placeholder-icon" aria-hidden="true">🧪</div>
+                            <p class="vapor-sim-placeholder-text">수조 온도가 들어오면 입자가 움직이기 시작합니다.</p>
+                            <p class="vapor-sim-placeholder-hint">입자 그림은 250 mL 플라스크 · 물 10 mL 로 그립니다. 실제 플라스크 크기가 달라도 증기 압력은 같습니다.</p>
                         </div>
-                        <span id="vapor-mbl-t-limit" class="vapor-mbl-limit">수조 최고 60 °C</span>
                     </div>
-                    <button type="button" id="vapor-mbl-t-apply" class="vapor-mbl-btn">적용</button>
-                    <span id="vapor-mbl-t-applied" class="vapor-mbl-note">아직 적용한 온도가 없습니다.</span>
-                    <p class="vapor-help-text vapor-help-inline">
-                        기준을 잡을 때는 마개를 막은 플라스크의 온도(실온, 또는 첫 수조 온도)를, 그 뒤에는 수조 온도를 넣고 [적용]을 누릅니다.
-                        25–30 °C 에서는 증기 압력 변화가 공기 팽창에 가려지므로 측정은 약 40 °C 부터 권장합니다.
-                        적용한 온도는 시뮬레이션에도 쓰입니다.
-                    </p>
-                </div>
-                <div class="vapor-top-control-row vapor-mbl-steps-row">
-                    <span class="vapor-top-control-label">측정</span>
-                    <div class="vapor-mbl-step">
-                        <span class="vapor-mbl-step-title">① 기준 (T₀·P₀)</span>
-                        <span id="vapor-mbl-ptotal-wrap" class="vapor-mbl-readout">센서 압력 <strong id="vapor-mbl-ptotal">—</strong> kPa</span>
-                        <button type="button" id="vapor-mbl-btn-baseline" class="vapor-mbl-btn vapor-mbl-btn-primary" disabled>기준 기록</button>
+                    <p class="vapor-event-legend">↑ 노란 입자 = 방금 증발 · ↓ 분홍 자리 = 방금 응축 (사건의 일부만 표시)</p>
+                    <div class="vapor-mbl-temps">
+                        <div class="vapor-mbl-temp">
+                            <span class="vapor-mbl-temp-label">플라스크 속 온도</span>
+                            <span class="vapor-mbl-temp-val"><strong id="vapor-mbl-tflask">—</strong> °C</span>
+                            <span id="vapor-mbl-tflask-note" class="vapor-mbl-temp-note">(① 기준을 기록하면 센서 압력으로 계산)</span>
+                        </div>
+                        <div class="vapor-mbl-temp">
+                            <span class="vapor-mbl-temp-label">수조 온도</span>
+                            <span class="vapor-mbl-temp-val"><strong id="vapor-mbl-tbath">—</strong> °C</span>
+                            <span id="vapor-mbl-tbath-src" class="vapor-mbl-temp-note"></span>
+                        </div>
+                    </div>
+                    <div id="vapor-mbl-heat" class="vapor-mbl-heat" hidden>
+                        <div id="vapor-mbl-heat-track" class="vapor-mbl-heat-track" role="progressbar" aria-label="플라스크가 수조 온도에 다가간 정도"
+                             aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                            <div id="vapor-mbl-heat-bar" class="vapor-mbl-heat-bar"></div>
+                        </div>
+                        <span id="vapor-mbl-heat-text" class="vapor-mbl-heat-text"></span>
+                    </div>
+                    <div class="vapor-mbl-pbar-wrap">
+                        <div class="vapor-mbl-pbar-title">센서 압력 = <span class="vapor-mbl-key vapor-mbl-key-air" aria-hidden="true"></span>공기 몫
+                            + <span class="vapor-mbl-key vapor-mbl-key-vap" aria-hidden="true"></span>수증기 몫</div>
+                        <div id="vapor-mbl-pbar" class="vapor-mbl-pbar" aria-hidden="true">
+                            <div id="vapor-mbl-pbar-air" class="vapor-mbl-pbar-air" data-kind="total"></div>
+                            <div id="vapor-mbl-pbar-vap" class="vapor-mbl-pbar-vap"></div>
+                            <div id="vapor-mbl-pbar-theory" class="vapor-mbl-pbar-theory" hidden></div>
+                        </div>
+                        <p id="vapor-mbl-pbar-legend" class="vapor-mbl-pbar-legend">기체 압력 센서를 연결하면 압력이 보입니다.</p>
+                    </div>
+                    <div class="vapor-mbl-rate">
+                        <div class="vapor-mbl-rate-head">입자 모형의 증발·응축 속도 (센서가 잰 값 아님)</div>
+                        <canvas id="vapor-mbl-rate-canvas" class="vapor-mbl-rate-canvas" aria-label="입자 모형의 증발·응축 속도 그래프 (센서가 잰 값 아님)"></canvas>
+                        <div class="vapor-mbl-rate-readouts">
+                            <span>증발 <strong id="vapor-mbl-evap">—</strong> /s</span>
+                            <span>응축 <strong id="vapor-mbl-cond">—</strong> /s</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 오른쪽: '지금 할 일' + 그 단계의 버튼 하나 + 온도 + 핵심 값 -->
+                <section class="vapor-mbl-card" aria-label="지금 할 일과 측정값">
+                    <!-- '지금 할 일' 한 줄 (vaporMblNextStep) — 상태마다 다음 행동, 누를 버튼은 고리로 강조.
+                         화면 낭독기에는 자주 바뀌는 숫자 없는 문구만 #vapor-mbl-next-live 로 알림 -->
+                    <div id="vapor-mbl-next" class="vapor-mbl-next" data-kind="todo">
+                        <span class="vapor-mbl-next-label">지금 할 일</span>
+                        <span id="vapor-mbl-next-text" class="vapor-mbl-next-text" aria-hidden="true">기체 압력 센서(GDX-GP) 전원을 켜고 [📡 블루투스로 연결] 또는 [🔌 USB로 연결]을 누르세요.</span>
+                        <span id="vapor-mbl-next-live" class="vapor-mbl-sr-only" role="status" aria-atomic="true"></span>
+                    </div>
+                    <div class="vapor-mbl-actions">
+                        <button type="button" id="vapor-mbl-connect-ble" class="vapor-mbl-btn vapor-mbl-btn-primary" title="Vernier Go Direct 기체 압력 센서를 블루투스로 연결">📡 블루투스로 연결</button>
+                        <button type="button" id="vapor-mbl-connect-usb" class="vapor-mbl-btn vapor-mbl-btn-primary" title="Vernier Go Direct 기체 압력 센서를 USB 케이블로 연결">🔌 USB로 연결</button>
+                        <button type="button" id="vapor-mbl-btn-baseline" class="vapor-mbl-btn" hidden disabled>① 실온 기준 기록</button>
+                        <button type="button" id="vapor-mbl-btn-record" class="vapor-mbl-btn" hidden disabled>측정점 기록</button>
+                        <button type="button" id="vapor-mbl-btn-export" class="vapor-mbl-btn" hidden>측정점 CSV 저장</button>
+                    </div>
+                    <!-- 온도계 모드 측정점 기록 — 기록 순간의 온도계 값 (2단계). 데우는 단계에서 압력이 더 오르지 않으면 저절로 열리고
+                         [측정점 기록]으로도 엶. 칸은 비어 있고(placeholder = 처음 넣은 값) 숫자를 넣어야 [이 온도로 기록]이 켜짐.
+                         열려 있는 동안 왼쪽의 '플라스크 속 온도'(계산값)는 가림 — 그 값을 여기에 넣지 않게 -->
+                    <div id="vapor-mbl-confirm" class="vapor-mbl-confirm" role="group" aria-label="지금 온도계 값 확인" hidden>
+                        <label for="vapor-mbl-confirm-t">지금 온도계 값</label>
+                        <input type="number" id="vapor-mbl-confirm-t" min="0" max="100" step="0.1" inputmode="decimal"
+                               aria-describedby="vapor-mbl-confirm-hint">
+                        <span class="vapor-field-unit">°C</span>
+                        <button type="button" id="vapor-mbl-confirm-ok" class="vapor-mbl-btn vapor-mbl-btn-primary" disabled>이 온도로 기록</button>
+                        <button type="button" id="vapor-mbl-confirm-cancel" class="vapor-mbl-btn">취소</button>
+                        <p id="vapor-mbl-confirm-msg" class="vapor-mbl-confirm-msg" role="status"></p>
+                        <p id="vapor-mbl-confirm-hint" class="vapor-mbl-confirm-hint">수조에 넣어 둔 온도계가 지금 가리키는 값을 읽어 넣으세요. 화면의 '플라스크 속 온도'는 센서 압력으로 계산한 값이라 여기에 넣지 않습니다.</p>
+                    </div>
+                    <span id="vapor-mbl-error" class="vapor-mbl-error" role="alert"></span>
+                    <!-- 안전·무결성 안내 (2단계) — 차분한 안내 한 줄씩 (경고색 아님), 기록은 막지 않음. 글은 vapor-mbl.js 가 씀 -->
+                    <div id="vapor-mbl-notes" class="vapor-mbl-notes" role="status">
+                        <p id="vapor-mbl-note-pressure" class="vapor-mbl-safety" hidden></p>
+                        <p id="vapor-mbl-note-hot" class="vapor-mbl-safety" hidden></p>
+                        <p id="vapor-mbl-note-drop" class="vapor-mbl-safety" hidden><span id="vapor-mbl-note-drop-text"></span></p>
+                    </div>
+                    <!-- [닫기]는 알림 영역(role="status") 밖 — 안에 두면 화면 낭독기가 안내 글과 함께 '닫기'까지 읽음 (2026-12-11 검토 B-F9) -->
+                    <button type="button" id="vapor-mbl-note-drop-close" class="vapor-mbl-btn vapor-mbl-btn-small vapor-mbl-note-close"
+                            aria-label="압력이 떨어졌다는 안내 닫기" hidden>닫기</button>
+                    <div class="vapor-mbl-device-row">
+                        <span class="vapor-mbl-device-name">기체 압력 센서</span>
+                        <span id="vapor-mbl-status" class="vapor-mbl-status" data-state="off">연결 안 됨</span>
+                        <span id="vapor-mbl-device" class="vapor-mbl-device"></span>
+                        <button type="button" id="vapor-mbl-disconnect" class="vapor-mbl-btn vapor-mbl-btn-small" hidden>✖ 연결 해제</button>
+                    </div>
+
+                    <!-- 수조 온도 — 온도 센서(선택)가 있으면 그 값, 없으면 온도계 값 [적용] -->
+                    <div class="vapor-mbl-block">
+                        <h4 class="vapor-mbl-block-title">수조 온도</h4>
+                        <div id="vapor-mbl-tsensor-block" class="vapor-mbl-tsensor-block" hidden>
+                            <span class="vapor-mbl-readout"><strong id="vapor-mbl-tsensor-val">—</strong> °C</span>
+                            <span class="vapor-mbl-note">온도 센서 · 최근 5초 평균</span>
+                            <span id="vapor-mbl-tsensor-drift" class="vapor-mbl-tsensor-drift"></span>
+                        </div>
+                        <div id="vapor-mbl-tmanual-block" class="vapor-mbl-tmanual-block">
+                            <div class="vapor-mbl-t-row">
+                                <label for="vapor-mbl-t-input">온도계 값</label>
+                                <input type="number" id="vapor-mbl-t-input" min="0" max="100" step="0.1"
+                                       inputmode="decimal" placeholder="예: 22.5" aria-label="온도계 값 (°C)"
+                                       aria-describedby="vapor-mbl-t-limit vapor-mbl-t-hint">
+                                <span class="vapor-field-unit">°C</span>
+                                <button type="button" id="vapor-mbl-t-apply" class="vapor-mbl-btn">적용</button>
+                                <span id="vapor-mbl-t-limit" class="vapor-mbl-limit">수조 최고 60 °C</span>
+                            </div>
+                            <span id="vapor-mbl-t-applied" class="vapor-mbl-note">아직 적용한 온도가 없습니다.</span>
+                            <span id="vapor-mbl-t-hint" class="vapor-mbl-t-hint">플라스크가 담긴 물의 온도를 온도계로 재어 넣으세요 (기준 전에는 실온 물). 온도 센서를 연결하면 저절로 들어옵니다.</span>
+                        </div>
+                        <div class="vapor-mbl-device-row">
+                            <span class="vapor-mbl-device-name">온도 센서 (선택)</span>
+                            <span id="vapor-mbl-tsensor-status" class="vapor-mbl-status" data-state="off">연결 안 됨 — 온도계 값을 씁니다</span>
+                            <span id="vapor-mbl-tsensor-device" class="vapor-mbl-device"></span>
+                            <button type="button" id="vapor-mbl-tsensor-connect-ble" class="vapor-mbl-btn vapor-mbl-btn-small" title="Go Direct 온도 센서를 블루투스로 연결">📡 블루투스</button>
+                            <button type="button" id="vapor-mbl-tsensor-connect-usb" class="vapor-mbl-btn vapor-mbl-btn-small" title="Go Direct 온도 센서를 USB 케이블로 연결">🔌 USB</button>
+                            <button type="button" id="vapor-mbl-tsensor-disconnect" class="vapor-mbl-btn vapor-mbl-btn-small" hidden>✖ 연결 해제</button>
+                        </div>
+                        <span id="vapor-mbl-tsensor-error" class="vapor-mbl-error" role="alert"></span>
+                    </div>
+
+                    <!-- 핵심 값 — 센서 압력(기준보다 …)·'압력 일정'·1분 변화, 증기 압력(측정)과 이론값 -->
+                    <div class="vapor-mbl-block">
+                        <h4 class="vapor-mbl-block-title">측정값</h4>
+                        <div class="vapor-mbl-sensor-line">
+                            <span id="vapor-mbl-ptotal-wrap" class="vapor-mbl-readout">센서 압력 <strong id="vapor-mbl-ptotal">—</strong> kPa
+                                <span id="vapor-mbl-ptotal-rise" class="vapor-mbl-ptotal-rise"></span></span>
+                        </div>
+                        <div class="vapor-mbl-sensor-line">
+                            <span id="vapor-mbl-stab" class="vapor-mbl-stab" data-state="none">—</span>
+                            <span id="vapor-mbl-minute" class="vapor-mbl-minute"
+                                  title="최근 10초 평균 압력 − 1분 전 10초 평균 압력. 물을 넣은 뒤 증발로 압력이 오르는 동안은 + 값 — 기준은 이 값이 거의 0일 때 기록합니다. 더 따뜻한 수조로 옮긴 뒤에는 이 값이 0 아래로 내려갈 때가 '다 데워짐'입니다 (판정은 최근 60초 기울기)."></span>
+                        </div>
+                        <div class="vapor-mbl-sensor-line">
+                            <span class="vapor-mbl-readout">증기 압력 (측정) <strong id="vapor-mbl-pvap">—</strong> kPa
+                                <span id="vapor-mbl-pvap-note" class="vapor-mbl-pvap-note"></span></span>
+                            <span class="vapor-mbl-theory" title="수조 온도에서 기준 증기 압력 표의 값 (표 범위 밖이면 —)">이론값(기준 표) <span id="vapor-mbl-theory">—</span> kPa</span>
+                        </div>
+                        <span id="vapor-mbl-warn" class="vapor-mbl-warn" role="status"></span>
                         <span id="vapor-mbl-baseline-info" class="vapor-mbl-note"></span>
-                    </div>
-                    <div class="vapor-mbl-step">
-                        <span class="vapor-mbl-step-title">② 온도별 측정</span>
-                        <span class="vapor-mbl-readout">증기 압력 <strong id="vapor-mbl-pvap">—</strong> kPa</span>
-                        <button type="button" id="vapor-mbl-btn-record" class="vapor-mbl-btn vapor-mbl-btn-primary" disabled>측정점 기록</button>
                         <span id="vapor-mbl-record-info" class="vapor-mbl-note"></span>
+                        <!-- 기록 뒤 평가 (2단계) — 한 줄은 늘 보임, 가능한 원인은 접힌 채 (먼저 스스로 따져 보게). 새 측정점마다 다시 접음 -->
+                        <span id="vapor-mbl-assess" class="vapor-mbl-assess" role="status" data-level=""
+                              title="흔한 범위 = 온도 읽기(온도계 ±0.8 °C · 온도 센서 ±0.5 °C)와 압력(±0.2 kPa)의 불확실성이 증기 압력에 주는 영향 (잠정값). 연결관처럼 덜 데워지는 부분 때문에 몇 % 낮게 나오는 일은 흔합니다."></span>
+                        <details id="vapor-mbl-assess-causes" class="vapor-mbl-assess-causes" hidden>
+                            <summary>가능한 원인 보기 (먼저 스스로 따져 본 뒤 펼쳐 보세요)</summary>
+                            <ul id="vapor-mbl-assess-list"></ul>
+                        </details>
                     </div>
-                    <span id="vapor-mbl-stab" class="vapor-mbl-stab" data-state="none">—</span>
-                    <span id="vapor-mbl-warn" class="vapor-mbl-warn" role="status"></span>
-                </div>
-                <details class="vapor-mbl-teacher">
-                    <summary>교사용: 보정 세부값</summary>
-                    <div class="vapor-mbl-teacher-body">
-                        <span>센서 전체 압력 <strong id="vapor-mbl-detail-ptotal">—</strong> kPa</span>
-                        <span>공기 분압 P<sub>air</sub>(T) <strong id="vapor-mbl-detail-pair">—</strong> kPa</span>
-                        <span>기준 표 P<sub>vap</sub>(T) <strong id="vapor-mbl-pref">—</strong> kPa</span>
-                        <span>기준 T₀ <strong id="vapor-mbl-detail-t0">—</strong> °C · P₀ <strong id="vapor-mbl-detail-p0">—</strong> kPa ·
-                            기준 표 P<sub>vap</sub>(T₀) <strong id="vapor-mbl-detail-pvapt0">—</strong> kPa</span>
-                        <span class="vapor-mbl-formula">
-                            P<sub>air</sub>(T) = (P₀ − P<sub>vap</sub>(T₀)) × T / T₀ (절대 온도),
-                            P<sub>vap</sub>(T) = 전체 압력 − P<sub>air</sub>(T).
-                            가정: T₀에서 플라스크 속 공기가 수증기로 포화, 부피·공기 양 일정(새지 않음), 기체 온도 = 수조 온도.
-                            화면의 증기 압력은 최근 1초 평균, 기록값은 최근 5초 평균입니다.
-                        </span>
+
+                    <!-- 마무리 점검 (선택, 2단계) — 측정점을 하나 이상 기록한 뒤 보임. 단계 막대에는 넣지 않음 -->
+                    <div id="vapor-mbl-closing" class="vapor-mbl-block vapor-mbl-closing" hidden>
+                        <h4 class="vapor-mbl-block-title">마무리 점검 (선택)</h4>
+                        <div class="vapor-mbl-closing-row">
+                            <button type="button" id="vapor-mbl-btn-closing" class="vapor-mbl-btn" disabled>마무리 점검</button>
+                            <span class="vapor-mbl-note">마지막 측정점 뒤 플라스크를 처음의 실온 물에 다시 담그고 6분쯤 뒤 누르면, 데우는 동안 공기 양과 부피가 그대로였는지 확인합니다.</span>
+                        </div>
+                        <span id="vapor-mbl-closing-hint" class="vapor-mbl-note"></span>
+                        <span id="vapor-mbl-closing-result" class="vapor-mbl-closing-result" role="status" data-level=""></span>
                     </div>
-                </details>
+
+                    <!-- 준비 점검 — ① 기준을 처음 기록하면 접힘 (다시 펼칠 수 있음) -->
+                    <details id="vapor-mbl-checklist" class="vapor-mbl-checklist" open>
+                        <summary>준비 점검 (<span id="vapor-mbl-checklist-count">0</span>/8)</summary>
+                        <ul>
+                            <li><label><input type="checkbox" class="vapor-mbl-check"> 물 약 10 mL — 흔들어 안쪽 벽 적시기</label></li>
+                            <li><label><input type="checkbox" class="vapor-mbl-check"> 마개 꼭 막기 · 남는 구멍은 마개로 막기</label></li>
+                            <li><label><input type="checkbox" class="vapor-mbl-check"> 클램프로 잡아 목까지 물에 담그기</label></li>
+                            <li><label><input type="checkbox" class="vapor-mbl-check"> 연결관은 짧게 · 센서는 플라스크보다 높게</label></li>
+                            <li><label><input type="checkbox" class="vapor-mbl-check"> 온도 센서는 수조 속 플라스크 옆에 (있으면)</label></li>
+                            <li><label><input type="checkbox" class="vapor-mbl-check"> 수조 40 · 50 · 60 °C 미리 준비</label></li>
+                            <li><label><input type="checkbox" class="vapor-mbl-check"> 수조 물은 넉넉히 · 덮개가 있으면 덮기 (천천히 식을수록 정확)</label></li>
+                            <li><label><input type="checkbox" class="vapor-mbl-check"> 수조는 60 °C 이하 · 보안경 쓰기</label></li>
+                        </ul>
+                    </details>
+
+                    <details class="vapor-mbl-teacher">
+                        <summary>교사용: 보정 세부값</summary>
+                        <div class="vapor-mbl-teacher-body">
+                            <span>센서 전체 압력 <strong id="vapor-mbl-detail-ptotal">—</strong> kPa</span>
+                            <span>공기 분압 P<sub>air</sub>(T) <strong id="vapor-mbl-detail-pair">—</strong> kPa</span>
+                            <span>기준 표 P<sub>vap</sub>(T) <strong id="vapor-mbl-pref">—</strong> kPa</span>
+                            <span>기준 T₀ <strong id="vapor-mbl-detail-t0">—</strong> °C · P₀ <strong id="vapor-mbl-detail-p0">—</strong> kPa ·
+                                기준 표 P<sub>vap</sub>(T₀) <strong id="vapor-mbl-detail-pvapt0">—</strong> kPa</span>
+                            <span>증기 압력 가운데 기준 표에서 온 몫 P<sub>vap</sub>(T₀) × T / T₀ <strong id="vapor-mbl-detail-share">—</strong> kPa
+                                (지금 증기 압력의 <strong id="vapor-mbl-detail-share-pct">—</strong> %)</span>
+                            <span>플라스크 속 온도 (계산) <strong id="vapor-mbl-detail-tflask">—</strong> °C</span>
+                            <span class="vapor-mbl-formula">
+                                P<sub>air</sub>(T) = (P₀ − P<sub>vap</sub>(T₀)) × T / T₀ (절대 온도),
+                                P<sub>vap</sub>(T) = 전체 압력 − P<sub>air</sub>(T), T = 수조 온도.
+                                가정: T₀에서 플라스크 속 공기가 수증기로 포화, 부피·공기 양 일정(새지 않음), 기체 온도 = 수조 온도.
+                                식을 풀면 P<sub>vap</sub>(T) = (전체 압력 − P₀ × T / T₀) + P<sub>vap</sub>(T₀) × T / T₀ — 뒤의 항은 잰 값이 아니라
+                                기준 표에서 옵니다 (기준 온도에서 멀수록 그 몫이 작아짐).
+                                화면의 증기 압력은 최근 1초 평균, 기록값은 최근 5초 평균입니다.
+                            </span>
+                            <span class="vapor-mbl-formula">
+                                플라스크 속 온도는 센서 압력으로 거꾸로 계산합니다: P<sub>air</sub>(T₀) × T / T₀ + 기준 표 P<sub>vap</sub>(T) = 센서 압력이 되는 T.
+                                같은 가정에 플라스크 속 수증기가 그 온도의 기준 표 값이라고 봅니다. 입자 그림은 이 온도를 따라갑니다 (① 기준 전에는 수조 온도).
+                            </span>
+                            <span class="vapor-mbl-formula">
+                                '다 데워짐' 판정: 더 따뜻한 수조로 옮긴 단계에서는 센서 압력이 더 오르지 않을 때 (최근 60초 기울기가 처음 0 이하 —
+                                플라스크는 데워지고 수조는 천천히 식다가 둘이 만나는 때로 봄). 그때의 수조 온도로 기록합니다.
+                                식히는 단계에서는 플라스크 속 온도가 수조 온도와 0.5 °C 안으로 같아지고 압력이 일정할 때입니다.
+                            </span>
+                        </div>
+                    </details>
+                </section>
             </div>
+
+            <!-- 센서 압력–시간 그래프 (최근 10분, vapor-mbl.js drawGraph) -->
+            <section class="vapor-mbl-graph" aria-label="센서 압력 그래프">
+                <div class="vapor-mbl-graph-head">
+                    <h3>센서 압력 (최근 10분)</h3>
+                    <span class="vapor-mbl-graph-legend">실선 = 센서 압력 · 점선 = 수조 온도에서 다 데워졌을 때의 압력 (① 기준 뒤) · ◆ 기준 · ● 측정점</span>
+                    <button type="button" id="vapor-mbl-btn-log" class="vapor-mbl-btn vapor-mbl-btn-small" disabled
+                            title="기체 압력 센서를 연결한 때부터 1초마다 한 줄 (센서 압력 · 수조 온도 · 플라스크 속 온도 · 압력 기울기 · 상태 · 사건). 측정점 CSV 와 다른 보조 파일입니다.">센서 기록 CSV 저장</button>
+                </div>
+                <canvas id="vapor-mbl-graph-canvas" class="vapor-mbl-graph-canvas" aria-label="센서 압력–시간 그래프 (최근 10분)"></canvas>
+            </section>
         </section>
 
         <!-- ====== 메인 행: 시뮬 / 카드 (fixup 15h — 사이드바 폐기로 시뮬 width ↑) ====== -->
-        <div class="vapor-top-row">
+        <div id="vapor-sim-row" class="vapor-top-row">
 
             <!-- 중: 영역 1 — 시뮬 + T 제어 (바깥 #vapor-main-container 가 main → 여기는 section) -->
             <section id="vapor-sim-region" class="vapor-sim-region" aria-label="입자 시뮬레이션">
@@ -186,6 +373,7 @@
                         <p class="vapor-sim-placeholder-hint">증발·응축 사건이 입자 수준으로 시각화됩니다.</p>
                     </div>
                 </div>
+                <p class="vapor-event-legend">↑ 노란 입자 = 방금 증발 · ↓ 분홍 자리 = 방금 응축 (사건의 일부만 표시)</p>
             </section>
 
             <!-- 우: 영역 2 — 3 카드 -->
@@ -215,11 +403,6 @@
                             </div>
                             <small id="vapor-t-guard" class="vapor-tp-guard-note" data-state="ok"></small>
                         </div>
-                        <!-- Vernier 센서 모드: 센서 패널에서 [적용]한 온도계 값 (큰 숫자) -->
-                        <div class="vapor-tp-temp-real vapor-real-only" hidden>
-                            <span id="vapor-temp-real-val">—</span>
-                            <small>°C</small>
-                        </div>
                     </div>
 
                     <!-- 구분선 (fixup 15j 부활) — T 영역 / P 영역 -->
@@ -231,8 +414,6 @@
                          mock = world.pressureKPa / real (Phase 6.3+) = 실측 센서 → 동일 DOM, source 자동 전환) -->
                     <div class="vapor-tp-section vapor-tp-pressure">
                         <div class="vapor-tp-section-label" id="vapor-tp-pressure-label">증기 압력 P<sub>vap</sub> (시뮬레이션)</div>
-                        <!-- Vernier 센서 모드 안내 (기준 기록 전 / 보정값) — 시뮬레이션 모드에서는 숨김 -->
-                        <small id="vapor-tp-pressure-note" class="vapor-tp-pressure-note" hidden></small>
                         <div class="vapor-tp-pressure-body">
                             <!-- 좌 55%: SVG 반원 아날로그 압력계 (0~30 kPa, 바늘 ±90° rotate) -->
                             <div class="vapor-tp-pressure-left">

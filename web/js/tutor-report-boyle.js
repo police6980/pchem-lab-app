@@ -25,11 +25,11 @@
 
 async function generateBoyleReport(ctx, conversations, helpers = {}) {
     if (typeof docx === "undefined") {
-        alert("⚠️ docx 라이브러리 로드 실패. 페이지를 새로고침 후 다시 시도하세요.");
+        alert("⚠️ 보고서 파일(.docx)을 만드는 프로그램을 불러오지 못했습니다. 측정점과 대화를 먼저 저장한 뒤 페이지를 새로고침하고 다시 시도하세요.");
         return;
     }
     if (typeof window.PchemTutorModule === "undefined") {
-        alert("⚠️ tutor 모듈 로드 실패.");
+        alert("⚠️ AI 튜터 프로그램을 불러오지 못했습니다. 측정점을 먼저 저장한 뒤 페이지를 새로고침하고 다시 시도하세요.");
         return;
     }
 
@@ -122,15 +122,18 @@ ${convText}
         }
     } catch (e) {
         // API 오류는 튜터와 같은 한국어 안내 + 원문 (크레딧·키·모델·사용 한도·혼잡 구분)
-        const msg = e.type === "no_key"
-            ? "API 키가 설정되지 않았습니다."
-            : e.type === "timeout"
-                ? "응답 시간이 초과되었습니다."
-                : e.type === "api_error"
-                    ? (typeof tutorFormatApiError === "function"
-                        ? tutorFormatApiError(e.status, e.err?.error?.message, e.err?.error)
-                        : `API 오류 (HTTP ${e.status})`)
-                    : "네트워크 오류가 발생했습니다.";
+        // tutor.js tutorDescribeCallError — 튜터 대화와 같은 문장 (다음에 할 일 포함). 없으면 아래 짧은 문장
+        const msg = typeof tutorDescribeCallError === "function"
+            ? tutorDescribeCallError(e)
+            : e.type === "no_key"
+                ? "API 키가 설정되지 않았습니다. 🏠 홈 페이지에서 먼저 입력해주세요."
+                : e.type === "timeout"
+                    ? "응답 시간이 초과되었습니다. 잠시 후 다시 시도해주세요."
+                    : e.type === "api_error"
+                        ? (typeof tutorFormatApiError === "function"
+                            ? tutorFormatApiError(e.status, e.err?.error?.message, e.err?.error)
+                            : `API 오류 (HTTP ${e.status})`)
+                        : "네트워크 오류가 발생했습니다. 인터넷 연결을 확인하세요.";
         alert("⚠️ 보고서 생성 실패: " + msg);
         return;
     }
@@ -334,7 +337,7 @@ ${convText}
         const href = a.href;
         setTimeout(() => URL.revokeObjectURL(href), 1000);
     } catch (err) {
-        alert("⚠️ docx 생성 중 오류: " + err.message);
+        alert("⚠️ 보고서 파일(.docx)을 만드는 중 오류가 났습니다. 다시 시도해도 같으면 [💾 대화 저장]으로 대화를 남겨 두세요. (" + err.message + ")");
     }
 }
 

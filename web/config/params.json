@@ -104,6 +104,7 @@
         "flash_radius_end_px": 2,
         "flash_arrow_length_px": 40,
         "flash_arrow_thickness_px": 3.5,
+        "event_mark_fraction": 0.4,
 
         "gas_birth_color_fluorescent": "#FCD34D",
         "gas_birth_fluor_hold_sec": 1.5,

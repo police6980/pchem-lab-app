@@ -19,7 +19,7 @@
 | `@vernier/godirect@1.8.3/dist/godirect.min.umd.js` | `@vernier/godirect@1.8.3` | BSD-3-Clause (`@vernier/godirect@1.8.3/LICENSE`) | `W8GhcYPSLMJYBTgMDZHgUXDMaPnGJEh4ThfFH0bqVouQfePV4/g/zN3FODCDVRet` |
 
 - 원본 소스: npm 레지스트리(`npm pack <패키지>@<버전>`). p5.js 소스는 https://github.com/processing/p5.js (LGPL-2.1 — 수정하지 않은 라이브러리를 그대로 배포하고, 라이선스와 원본 소스 위치를 함께 둔다).
-- 경로에 `패키지@버전` 을 남겨 둔 것은 의도다: 시험 도구(`tools/e2e-smoke/e2e.cjs`, `tools/tutor-eval/eval.cjs`)가 `**/p5@1.11.2/lib/p5.min.js`·`**/@vernier/godirect@1.8.3/**`·`**/docx@8.5.0/**` 경로를 가로채 가짜 센서·빈 docx 를 넣는다.
+- 경로에 `패키지@버전` 을 남겨 둔 것은 의도다: 시험 도구(`tools/e2e-smoke/e2e.cjs`·`study.cjs`·`perf-probe.cjs`, `tools/tutor-eval/eval.cjs`·`prompt-golden.cjs`)가 `**/p5@1.11.2/lib/p5.min.js`·`**/@vernier/godirect@1.8.3/**`·`**/docx@8.5.0/**` 경로를 가로채 가짜 센서·빈 docx 를 넣는다.
 - 줄바꿈 변환 금지: 저장소 루트 `.gitattributes` 의 `web/vendor/** -text` (윈도에서 CRLF 로 바뀌면 바이트가 달라진다).
 
 ## 버전을 바꿀 때

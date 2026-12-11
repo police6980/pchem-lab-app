@@ -8,9 +8,11 @@
 //     function vaporLnPFit · vaporLnPEstimate · vaporLnPFormatT · vaporLnPEstimateText
 //   + function vaporGraphCanvas(canvas) — 2D 그래프 캔버스(P–T·ln P–1/T·증발/응축 속도)를 화면 밀도(DPR)에 맞춤 (2026-11-28,
 //     아래 절 — 부를 때만 window·캔버스를 읽음)
+//   + window.PchemVaporSensor = { getContext } — initVaporApp 안에서 만듦 (2026-12-11 2단계). 센서 패널 맥락을 읽기만 하는 창구
+//     (AI 튜터에 넘기는 것과 같은 객체 — 브라우저 시험 tools/e2e-smoke 가 읽음, 계약 tools/e2e-smoke/contracts.json globals)
 // 기댐 (모두 initVaporApp 실행 때 읽음 — 최상위 실행문 없음):
 //   vapor.js       VaporWorld · mountVaporSketch · drawVaporRateGraph2D (typeof 확인)
-//   vapor-mbl.js   initVaporMbl (typeof 확인 — 없으면 센서 모드 버튼만 끔)
+//   vapor-mbl.js   initVaporMbl (typeof 확인 — 없으면 센서 모드 버튼만 끔) · vaporMblFitCanvas (센서 모드 증발·응축 속도 그래프, typeof 확인)
 //   vapor-tutor.js initVaporTutor · window.PchemVaporTutor (떠나기 전 확인, ?. 로 읽음)
 //   logger.js      downloadCSV · formatTimestampForFilename (측정점 CSV)
 //   main.js 의 공통 이름(speedMultiplier·isPaused·initPlaybackControls)·보일·돌턴·입자운동 파일·ui.js 는 쓰지 않음
@@ -221,13 +223,15 @@ function initVaporApp(params) {
         // 측정 모드 (시뮬레이션 / Vernier 센서) — 센서 패널 본체는 vapor-mbl.js initVaporMbl
         modeHelp:         document.getElementById("vapor-mode-help"),
         mblPanel:         document.getElementById("vapor-mbl-panel"),
-        tpTempLabel:      document.getElementById("vapor-tp-temp-label"),
-        tpTempMock:       document.querySelector(".vapor-tp-temp-mock"),
-        tpTempReal:       document.querySelector(".vapor-tp-temp-real"),
-        tempRealVal:      document.getElementById("vapor-temp-real-val"),
         tpPressureLabel:  document.getElementById("vapor-tp-pressure-label"),
-        tpPressureNote:   document.getElementById("vapor-tp-pressure-note"),
-        tpPressureRight:  document.getElementById("vapor-tp-pressure-right"),
+        // 센서 모드에서 숨기는 시뮬레이션 전용 줄 (실험 설정·시뮬레이션 + 카드) — 2026-12-11
+        setupRow:         document.getElementById("vapor-setup-row"),
+        simRow:           document.getElementById("vapor-sim-row"),
+        // 센서 모드 입자 그림 (플라스크 속 온도를 따라감) + 그 증발·응축 속도 (입자 모형 — 센서가 잰 값 아님) — 2026-12-11
+        mblCanvasCt:      document.getElementById("vapor-mbl-canvas-ct"),
+        mblRateCanvas:    document.getElementById("vapor-mbl-rate-canvas"),
+        mblEvap:          document.getElementById("vapor-mbl-evap"),
+        mblCond:          document.getElementById("vapor-mbl-cond"),
     };
     for (const [k, v] of Object.entries(dom)) {
         if (!v) {
@@ -271,7 +275,8 @@ function initVaporApp(params) {
     //   { idx, source: "sim"|"sensor", T, P(=P_vap, 센서는 보정값),
     //     t(시뮬: [실험 시작]부터 [⊕ 평형 확정]을 누를 때까지 시뮬레이션이 돈 s — 화면 '확정 시각', 숨긴 탭 등 멈춘 시간 제외 2026-11-28), Ptheor(기준 표),
     //     recordedAt(ms), sim: {vFlask, vLiquid}|null,
-    //     sensor: {P_total_kPa, P_air_kPa, stable, drift_kPa, T0_celsius, P0_kPa, PvapT0_kPa, baselineStable, transport}|null }
+    //     sensor: {P_total_kPa, P_air_kPa, stable, drift_kPa, T0_celsius, P0_kPa, PvapT0_kPa, baselineStable, transport,
+    //              T_flask_celsius(센서 압력으로 계산한 플라스크 속 온도), T_source("sensor" 온도 센서 | "manual" 온도계) — 2026-12-11}|null }
     const measurementPoints = [];
     let measureCounter = 0;
     let exportedRevision = 0;       // 마지막 CSV 저장 시점의 측정점 변경 번호 (저장 안 한 측정점 경고용)
@@ -343,13 +348,13 @@ function initVaporApp(params) {
 
     // ── 측정 모드 (🖥 시뮬레이션 / 📡 Vernier 센서) ──
     // 모드 전환 = 화면 전환. 센서 연결·기준(T₀·P₀)은 시뮬레이션 화면에 갔다 와도 유지 (해제는 센서 패널의 [연결 해제]).
-    // Vernier 센서 모드: T+P 카드 = 실험값 (센서 패널에서 [적용]한 온도계 값 + 공기 분압을 뺀 증기 압력),
-    //                    시뮬레이션은 적용한 온도를 따라감 (같은 온도의 입자 모습과 비교).
+    // Vernier 센서 모드 (2026-12-11 개편): 실험 설정 줄·시뮬레이션 + 카드 줄을 숨기고 센서 패널 하나만 —
+    //   패널 왼쪽의 입자 그림(sensorWorld — 250 mL 플라스크 · 물 10 mL 로 그림. 실제 플라스크 크기와는 무관)이 '센서 압력으로 계산한 플라스크 속 온도'를
+    //   따라 저절로 돎 ([실험 시작] 없음). 시뮬레이션 모드의 시뮬레이션(world)과는 따로 — 서로의 온도를 바꾸지 않음.
     const MODE_HELP = {
         mock: "시뮬레이션: 온도를 입력하고 [실험 시작]을 누르세요.",
-        // [실험 시작]은 시뮬 온도가 확정돼야 켜짐 — 센서 모드에서는 T 입력칸이 숨겨지므로 조건(온도계 값 [적용])을 여기서 안내
-        vernier: "Vernier 센서: Go Direct 기체 압력 센서(GDX-GP)를 블루투스나 USB로 연결합니다 (컴퓨터의 크롬·엣지). " +
-                 "같은 온도의 입자 모습을 보려면 온도계 값을 [적용]한 뒤 [실험 시작]으로 시뮬레이션도 함께 실행하세요.",
+        vernier: "Vernier 센서: 기체 압력 센서(GDX-GP)로 실제 플라스크의 압력을 잽니다 (컴퓨터의 크롬·엣지). " +
+                 "아래 '지금 할 일'을 따라가세요.",
     };
 
     // T+P 카드 압력 칸 이름 — '평형'은 [⊕ 평형 확정] 뒤(배지 '평형 확정 ★')에만 붙임.
@@ -357,8 +362,7 @@ function initVaporApp(params) {
     let pressureLabelShown = "";
     function refreshPressureLabel() {
         let html;
-        if (currentMode === "vernier") html = "증기 압력 P<sub>vap</sub> (센서)";
-        else if (world && world._equilibriumState === "confirmed") html = "증기 압력 P<sub>vap</sub> (시뮬레이션 · 평형)";
+        if (world && world._equilibriumState === "confirmed") html = "증기 압력 P<sub>vap</sub> (시뮬레이션 · 평형)";
         else html = "증기 압력 P<sub>vap</sub> (시뮬레이션)";
         if (html !== pressureLabelShown) {
             dom.tpPressureLabel.innerHTML = html;
@@ -378,33 +382,66 @@ function initVaporApp(params) {
         }
     }
 
-    // T+P 카드 — 시뮬레이션 모드는 시뮬 P, 센서 모드는 보정된 증기 압력 (전체 압력·공기 분압은 표시하지 않음)
-    function refreshPressureCard(sensorDisplay) {
-        if (currentMode !== "vernier") {
-            setGauge(world ? world.pressureKPa : null);
-            return;
-        }
-        const d = sensorDisplay || mbl?.getDisplay();
-        if (!d) return;
-        dom.tempRealVal.textContent = (d.T_celsius != null) ? String(d.T_celsius) : "—";
-        let note;
-        if (!d.connected) note = "센서를 연결하세요";
-        else if (!d.live) note = "센서 데이터 없음";
-        else if (!d.hasBaseline) note = "① 기준을 기록하면 표시됩니다";
-        else if (d.T_celsius == null) note = "온도를 적용하세요";
-        // 수조를 옮긴 직후 등 압력이 일정해지기 전에는 값이 작거나 음수일 수 있음 (vapor-mbl.js 패널 안내와 같은 조건)
-        else if (d.stability?.state !== "stable") note = "압력이 일정해지기 전 값 (공기 분압을 뺀 보정값)";
-        else note = "공기 분압을 뺀 보정값";
-        dom.tpPressureNote.textContent = note;
-        setGauge((d.live && d.hasBaseline) ? d.P_vap_kPa : null);
+    // T+P 카드 — 시뮬레이션 P (이 카드는 시뮬레이션 모드에만 보임 — 센서 모드의 측정값은 센서 패널에, 2026-12-11)
+    function refreshPressureCard() {
+        setGauge(world ? world.pressureKPa : null);
     }
 
-    // 센서 패널에서 [적용]한 온도 → 시뮬레이션 온도 (실행 중이면 즉시, 아니면 [실험 시작] 시 그 온도로)
-    function syncSimTemperatureFromSensor(T) {
-        if (!Number.isFinite(T) || T < T_MIN_INPUT || T > T_MAX_INPUT) return;
-        if (world && world.T_celsius === T && tConfirmed) return;
-        dom.tInput.value = String(T);
-        applyTemperature(T);
+    // ── 센서 모드 입자 그림 (2026-12-11) — 250 mL 플라스크 · 물 10 mL 로 그림 (실제 플라스크 크기를 주장하지 않음 —
+    //    증기 압력은 크기와 무관). vapor-mbl.js 가 250 ms 마다 넘기는
+    //    display.simT_celsius (① 기준 뒤 = 센서 압력으로 계산한 플라스크 속 온도, 전 = 수조 온도)를 2 Hz 이하로 따라감
+    //    (VaporWorld.followTemperature — 평형 판정·속도 버퍼를 지우지 않음). 처음 온도가 들어올 때 만들고 저절로 돎.
+    //    입자 = 수증기만 (공기는 센서 패널의 압력 막대 '공기 몫'). 이 시뮬레이션의 압력 값은 화면에 내지 않음 (측정값만).
+    const SENSOR_SIM_FLASK_ML = 250;
+    const SENSOR_SIM_LIQUID_ML = 10;
+    const SENSOR_SIM_LIQUID = "water";
+    const SENSOR_SIM_FOLLOW_MS = 500;
+    const SENSOR_SIM_RATE_MS = 500;
+    let sensorWorld = null;
+    let sensorP5 = null;
+    let sensorFollowAt = -Infinity;
+    let sensorRateAt = -Infinity;
+    const mblPlaceholderEl = dom.mblCanvasCt.querySelector(".vapor-canvas-placeholder");
+
+    // 보이지 않는 쪽 입자 그림은 멈춤 (CPU 절약). 다시 돌리면 멈춘 동안의 시간은 vaporAdvanceFrame 이 평형 판정·경과 시계에서 뺌
+    function setSketchRunning(handle, on) {
+        if (!handle) return;
+        try {
+            if (on) handle.loop(); else handle.noLoop();
+        } catch (_) { /* p5 인스턴스가 이미 제거됨 */ }
+    }
+
+    function followSensorTemperature(d) {
+        const T = d ? d.simT_celsius : null;
+        if (!Number.isFinite(T)) return;
+        const Tc = Math.min(T_MAX_INPUT, Math.max(T_MIN_INPUT, T));
+        const now = performance.now();
+        if (!sensorWorld) {
+            sensorWorld = new VaporWorld(cfg, SENSOR_SIM_FLASK_ML, SENSOR_SIM_LIQUID_ML, SENSOR_SIM_LIQUID);
+            sensorWorld.setTemperature(Tc);
+            if (mblPlaceholderEl) mblPlaceholderEl.style.display = "none";
+            sensorP5 = mountVaporSketch(sensorWorld, dom.mblCanvasCt);
+            setSketchRunning(sensorP5, currentMode === "vernier");
+            sensorFollowAt = now;
+            console.log(`[Vapor] 센서 모드 입자 그림 시작 — ${SENSOR_SIM_FLASK_ML} mL · 물 ${SENSOR_SIM_LIQUID_ML} mL · T=${Tc.toFixed(1)}°C`);
+            return;
+        }
+        if (now - sensorFollowAt < SENSOR_SIM_FOLLOW_MS) return;
+        sensorFollowAt = now;
+        sensorWorld.followTemperature(Tc);
+    }
+
+    function refreshSensorRate() {
+        if (!sensorWorld) return;
+        const now = performance.now();
+        if (now - sensorRateAt < SENSOR_SIM_RATE_MS) return;
+        sensorRateAt = now;
+        dom.mblEvap.textContent = (sensorWorld.evapEMA == null) ? "—" : sensorWorld.evapEMA.toFixed(2);
+        dom.mblCond.textContent = (sensorWorld.condEMA == null) ? "—" : sensorWorld.condEMA.toFixed(2);
+        if (typeof drawVaporRateGraph2D === "function" && typeof vaporMblFitCanvas === "function") {
+            const fit = vaporMblFitCanvas(dom.mblRateCanvas);   // 그리기 좌표 = CSS 픽셀 (캔버스 폭 = 패널 폭)
+            if (fit) drawVaporRateGraph2D(fit.ctx, sensorWorld, cfg, fit.W, fit.H);   // 범례 = 증발·응축 (시뮬레이션 모드와 같은 말)
+        }
     }
 
     function setMode(mode) {
@@ -415,18 +452,14 @@ function initVaporApp(params) {
         });
         const sensor = mode === "vernier";
         dom.mblPanel.hidden = !sensor;
+        dom.setupRow.hidden = sensor;
+        dom.simRow.hidden = sensor;
         dom.modeHelp.textContent = MODE_HELP[mode] || "";
-        dom.tpTempMock.hidden = sensor;
-        dom.tpTempReal.hidden = !sensor;
-        dom.tpPressureRight.hidden = sensor;
-        dom.tpPressureNote.hidden = !sensor;
-        dom.tpTempLabel.textContent = sensor ? "온도 T (온도계 값)" : "온도 T";
         refreshPressureLabel();
-        if (sensor && mbl) {
-            mbl.enter();
-            const T = mbl.getDisplay().T_celsius;
-            if (T != null) syncSimTemperatureFromSensor(T);
-        }
+        // 보이는 쪽 입자 그림만 돌림 (시뮬레이션 모드 = world, 센서 모드 = sensorWorld)
+        setSketchRunning(p5Handle, !sensor);
+        setSketchRunning(sensorP5, sensor);
+        if (sensor && mbl) mbl.enter();
         refreshPressureCard();
     }
 
@@ -597,7 +630,9 @@ function initVaporApp(params) {
             "시뮬_평형도달_s", "시뮬_플라스크_mL", "시뮬_액체_mL",
             "센서_전체압력_kPa", "센서_공기분압_kPa", "센서_압력일정", "센서_10초변화_kPa",
             "기준_T0_C", "기준_P0_kPa", "기준표_증기압력_T0_kPa", "센서_연결방식",
-            "기준_압력일정",   // 18열 (2026-11-27 추가, 맨 끝): 그 행을 보정한 기준(T₀·P₀)을 압력이 일정할 때 기록했는지
+            "기준_압력일정",   // 18열 (2026-11-27 추가): 그 행을 보정한 기준(T₀·P₀)을 압력이 일정할 때 기록했는지
+            "센서_플라스크추정온도_C",   // 19열 (2026-12-11): 기록할 때 센서 압력으로 계산한 플라스크 속 온도 (계산 못 하면 빈 칸)
+            "센서_온도출처",             // 20열 (2026-12-11): 온도_C(수조 온도)를 어디서 얻었나 — 온도 센서 | 온도계
         ];
         const rows = measurementPoints.map((pt) => {
             const s = pt.sensor;
@@ -621,6 +656,8 @@ function initVaporApp(params) {
                 s ? num(s.PvapT0_kPa, 2) : "",
                 s ? (s.transport === "usb" ? "USB" : "블루투스") : "",
                 (s && typeof s.baselineStable === "boolean") ? (s.baselineStable ? "예" : "아니오") : "",
+                s ? num(s.T_flask_celsius, 1) : "",
+                s ? (s.T_source === "sensor" ? "온도 센서" : s.T_source === "manual" ? "온도계" : "") : "",
             ];
         });
         downloadCSV(`vapor_measurements_${formatTimestampForFilename(new Date())}.csv`, headers, rows);
@@ -1028,8 +1065,8 @@ function initVaporApp(params) {
         if (readoutTimer) clearInterval(readoutTimer);
         readoutTimer = setInterval(() => {
             if (!world) return;
-            // T+P 카드 압력계 = 시뮬레이션 모드에서만 시뮬 P (센서 모드는 vapor-mbl onTick → refreshPressureCard 가 보정값 표시)
-            if (currentMode !== "vernier") setGauge(world.pressureKPa);
+            if (currentMode === "vernier") return;   // 센서 모드에서는 이 카드들이 숨겨짐 — 돌아오면 다음 주기에 갱신
+            setGauge(world.pressureKPa);
             refreshPressureLabel();   // [⊕ 평형 확정] 뒤에만 '(시뮬레이션 · 평형)'
             // fixup 15j — 이론값 readout 폐기 (단일 측정값, P-T 그래프 회색 점선만 비교 단서)
             // fixup 15s — 전자시계 풍 "MM:SS" 형식 (LCD/LED 풍 시각 정합)
@@ -1126,7 +1163,7 @@ function initVaporApp(params) {
 
         if (placeholderEl) placeholderEl.style.display = "";
         dom.mmolSpan.textContent = "—";
-        // 압력계 — 시뮬레이션 모드는 "—"·바늘 0 (-90°), 센서 모드는 센서 보정값 유지
+        // 압력계 — "—"·바늘 0 (-90°)
         refreshPressureCard();
         // fixup 15j — pressureTheor reset 폐기 (DOM 자체 제거)
         // fixup 15s — eqReachTime "—:—" 형식 (LCD 풍 정합)
@@ -1149,12 +1186,6 @@ function initVaporApp(params) {
         rateCtx.fillRect(0, 0, rateW, rateH);
         // fixup 15b — 재설정 시 T 잠금 해제 (수정 / 재설정 둘 다 unlock 트리거)
         unlockTemperature();
-        // 센서 모드: 시뮬 온도는 센서 패널에서 [적용]한 온도계 값을 따름 → 그 값으로 다시 확정.
-        // (T 입력칸이 숨겨져 있어, 이전에는 [실험 시작]이 이유 표시 없이 비활성으로 남았음 — ux-5)
-        if (currentMode === "vernier" && mbl) {
-            const Ts = mbl.getDisplay().T_celsius;
-            if (Ts != null) syncSimTemperatureFromSensor(Ts);
-        }
         refreshPressureLabel();
         console.log("[Vapor] 시뮬 리셋. 입력 재오픈 (측정점 표는 유지).");
     });
@@ -1163,17 +1194,31 @@ function initVaporApp(params) {
     validate();
 
     // ── Vernier 센서 패널 (vapor-mbl.js) — 기준(T₀·P₀) + 공기 분압 보정 + 측정점 기록 ──
-    const getLiquidTable = () =>
-        cfg.liquids?.[world?.liquidType || dom.liquidTypeSel.value || "water"]?.p_vap_table_celsius_to_kpa;
+    // 기준 표 = 실제 플라스크의 액체 (물) — 시뮬레이션 모드의 액체 선택과 따로 (지금은 둘 다 물뿐)
+    const getSensorTable = () => cfg.liquids?.[SENSOR_SIM_LIQUID]?.p_vap_table_celsius_to_kpa;
     mbl = (typeof initVaporMbl === "function")
         ? initVaporMbl({
-            getTable: getLiquidTable,
-            onTemperatureApplied: syncSimTemperatureFromSensor,
+            getTable: getSensorTable,
             onRecordPoint: addSensorPoint,
             getSensorPointCount: () => measurementPoints.filter((p) => p.source === "sensor").length,
-            onTick: (d) => { if (currentMode === "vernier") refreshPressureCard(d); },
+            // 표의 센서 측정점 (읽기만) — 패널의 마지막 기록 글·단계 막대·그래프 표시를 표에서 다시 계산 ([측정점 초기화]·행 삭제·기준 다시 기록 뒤, 2026-12-11)
+            getSensorPoints: () => measurementPoints.filter((p) => p.source === "sensor"),
+            // 결과 단계의 [측정점 CSV 저장] = 측정점 영역의 같은 버튼 · 저장했고 그 뒤 바뀐 것 없음 (단계 막대 '결과' ✓)
+            onExport: exportMeasurementsCsv,
+            isExported: () => measurementPoints.length > 0 && pointsRevision === exportedRevision,
+            // 250 ms 마다 — 입자 그림이 플라스크 속 온도를 따라감 (2 Hz 이하) + 그 증발·응축 속도 (센서 모드에서만 그림)
+            onTick: (d) => {
+                followSensorTemperature(d);
+                if (currentMode === "vernier") refreshSensorRate();
+            },
+            // '연결 중…' 동안 모드 버튼 잠금 (2026-12-11 — 보일 ui.js setVernierBusy 와 같음, 연결이 끝나면 풂)
+            onBusyChange: (busy) => {
+                document.querySelectorAll(".vapor-mode-btn").forEach((b) => { b.disabled = busy; });
+            },
         })
         : null;
+    // 센서 패널 맥락을 읽는 창구 (읽기만 — AI 튜터에 넘기는 것과 같은 객체. 브라우저 시험 tools/e2e-smoke 가 읽음, 2026-12-11 2단계)
+    window.PchemVaporSensor = { getContext: () => (mbl ? mbl.getContext() : null) };
     if (!mbl) {
         console.error("[Vapor] 센서 패널 초기화 실패 — vapor-mbl.js 로드 / #vapor-mbl-* 마크업 확인");
         const vbtn = document.querySelector('.vapor-mode-btn[data-mode="vernier"]');
@@ -1182,7 +1227,7 @@ function initVaporApp(params) {
     setMode("mock");
 
     // 저장하지 않은 측정점·대화가 있으면 새로고침·페이지 이동 전에 브라우저 확인 창
-    // (측정점·대화는 페이지에만 있어 새로고침하면 사라짐 — 교사 연구 안내서의 '창을 닫기 전에 저장' 보호)
+    // (측정점·대화는 페이지에만 있어 새로고침하면 사라짐 — 참여자 안내의 '창을 닫기 전에 저장' 보호)
     // 센서 기준(T₀·P₀)을 기록했으면 측정점이 없어도 확인 — 플라스크가 수조에 들어간 뒤에는 실온 기준을 다시 잡을 수 없음.
     // (연결만 된 상태는 버튼 한 번으로 다시 연결되므로 묻지 않음)
     window.addEventListener("beforeunload", (e) => {
@@ -1201,10 +1246,14 @@ function initVaporApp(params) {
     // 학생 평형 결정 메커니즘 (15n) + 시뮬 시각 단서 (15s) 통합 컨텍스트 자동 주입.
     // 센서 모드: 측정 모드·센서 상태(보정된 증기 압력만)도 맥락에 포함.
     // ─────────────────────────────────────────────────────────
+    // 센서 모드: 맥락의 시뮬레이션 = 센서 패널의 입자 그림 (250 mL · 물 10 mL, 플라스크 속 온도를 따라감 — 2026-12-11)
     initVaporTutor({
-        cfg, getInputs,
+        cfg,
+        getInputs: () => (currentMode === "vernier"
+            ? { vFlask: SENSOR_SIM_FLASK_ML, vLiquid: SENSOR_SIM_LIQUID_ML, liquid: SENSOR_SIM_LIQUID }
+            : getInputs()),
         getMeasurementPoints: () => measurementPoints,
-        getWorld: () => world,
+        getWorld: () => (currentMode === "vernier" ? sensorWorld : world),
         getMode: () => currentMode,
         getSensorContext: () => (mbl ? mbl.getContext() : null),
     });

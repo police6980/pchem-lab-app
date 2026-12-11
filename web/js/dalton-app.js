@@ -395,10 +395,10 @@ function initDaltonApp(params) {
 
         // 아두이노(ESP32) 자작 센서·펌웨어 에뮬레이터는 개발 범위에서 뺐다 (Vernier 만 지원).
         // 코드는 보관하고, 주소에 ?dev=1 이 있을 때만 버튼을 보인다 (보일 페이지와 같은 규칙).
-        if (!new URLSearchParams(location.search).has("dev")) {
-            dom.btnModeWs?.classList.add("hidden");
-            dom.btnModeReal?.classList.add("hidden");
-        }
+        // 두 버튼은 dalton.html 에서 처음부터 class="hidden" — 스크립트가 돌기 전에 잠깐 보이지 않게 (2026-12-11).
+        const devModesVisible = new URLSearchParams(location.search).has("dev");
+        dom.btnModeWs?.classList.toggle("hidden", !devModesVisible);
+        dom.btnModeReal?.classList.toggle("hidden", !devModesVisible);
 
         const webSerialSupported = "serial" in navigator;
         if (!webSerialSupported && dom.btnModeReal) {

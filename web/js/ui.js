@@ -90,11 +90,11 @@ function initSensorPanel(sensorManager) {
     // 교사 연구는 Vernier 센서만 지원한다. 아두이노(ESP32) 자작 센서·펌웨어 에뮬레이터는
     // 개발 범위에서 뺐고(코드는 보관), 주소에 ?dev=1 이 있을 때만 버튼을 보인다
     // (과제 T1 '센서 연결'에서 혼동 방지).
+    // 두 버튼은 boyle.html 에서 처음부터 class="hidden" 이고, 여기서는 ?dev=1 일 때만 보이게 한다
+    // — 스크립트가 돌기 전에 잠깐 보이지 않게 (2026-12-11).
     const devModesVisible = new URLSearchParams(location.search).has("dev");
-    if (!devModesVisible) {
-        btnWs?.classList.add("hidden");
-        btnReal.classList.add("hidden");
-    }
+    btnWs?.classList.toggle("hidden", !devModesVisible);
+    btnReal.classList.toggle("hidden", !devModesVisible);
 
     const webSerialSupported = "serial" in navigator;
     if (!webSerialSupported) {

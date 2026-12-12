@@ -1,41 +1,40 @@
 // =============================================================
 // vapor-mbl.js — 증기 압력 페이지 센서(MBL) 측정
-//   Vernier Go Direct 기체 압력 센서(GDX-GP) 연결 + 공기 분압 보정 + 온도별 측정점 기록
+//   Vernier Go Direct 기체 압력 센서(GDX-GP) + 온도 센서(GDX-TMP 등) 연결 + 공기 분압 보정 + 온도별 측정점 기록
 // =============================================================
 //
-// 실험 (IRB 제출본(03 계획서·04 설명문)의 실측 방법과 같은 방식):
-//   물을 조금(약 10 mL) 넣은 삼각 플라스크를 센서의 고무마개로 막는다.
-//   ① 압력이 일정해지면 그때 온도 T₀ 와 전체 압력 P₀ 를 기준으로 기록한다.
-//   ② 플라스크를 수조(약 40·50·60 °C)에 담그고, 온도마다 압력이 일정해지면 수조 온도와 함께 기록한다.
-//
-// 처음 쓰는 교사 안내 (2026-12-11, 다음 동결 후보 — 연구책임자 GDX-GP 실측에서 막힌 곳):
-//   '지금 할 일' 한 줄(vaporMblNextStep)이 상태마다 다음 행동을 말하고 누를 버튼을 테두리로 강조한다.
-//   '1분 변화'(vaporMblMinuteChange)로 기준 기록 전 압력이 아직 오르는지 보여 주고,
-//   '압력이 거의 오르지 않음'(vaporMblCheckNoRise)으로 물에 담그지 않은 플라스크·닫힌 밸브·새는 곳을 따로 알린다.
-//   이 셋의 문턱(VAPOR_MBL_BASELINE_SETTLE_KPA_PER_MIN·VAPOR_MBL_NO_RISE_*)은 잠정값 — 실측으로 조정.
-//   안내·강조·경고에만 쓰며 10초 '압력 일정' 판정·확인 창의 '일정하지 않음'·CSV 열은 바꾸지 않는다.
+// 실험 (2026-12-12 판 — 두 센서 필수, 온도 센서 끝은 플라스크 속 물. IRB 제출본(03 계획서·04 설명문)의 실측 방법과
+// 같은 방식 — 물 온도 상한 60 °C, 직접 가열하지 않음):
+//   물을 조금(약 10 mL) 넣은 삼각 플라스크를 센서의 고무마개로 막고, 온도 센서 끝을 플라스크 속 물에 넣는다.
+//   ① 실온 물에 담가 물 온도와 압력이 멈추면 그때 온도 T₀ 와 전체 압력 P₀ 를 기준으로 기록한다.
+//   ② 지금보다 따뜻한 물(40 °C 이상 권장 · 60 °C 이하)에 담그고, 물 온도와 압력이 더 오르지 않으면 그 순간의 물 온도로
+//      기록한다. 다음 측정은 앞 측정점보다 5 °C 이상 높게 권장 — 정해 둔 수조 온도는 없음. 측정점 3개 이상 권장 (ln P–1/T).
+//   ③ (선택) 기준 온도 근처(T₀ ± 2 °C) 물로 되돌려 [마무리 점검] — 공기 양·부피가 그대로였는지 본다.
 //
 // 보정 (P_ref = 기준 증기 압력 표 params.vapor.liquids.<액체>.p_vap_table_celsius_to_kpa, 온도는 절대 온도):
 //   P_air(T₀) = P₀ − P_ref(T₀)          — T₀ 에서 플라스크 속 공기가 이미 수증기로 포화되어 있다고 가정
-//   P_air(T)  = P_air(T₀) × T / T₀      — 부피·공기 양 일정(새지 않음), 기체 온도 = 수조 온도
-//   P_vap(T)  = P_total(T) − P_air(T)   — 화면의 '증기 압력'은 이 보정값. 전체 압력은 '센서 압력' 줄에 늘 표시
-//                                          (2026-12-11 — 전에는 기준 기록 전에만), 공기 분압은 '교사용 세부값'에만
+//   P_air(T)  = P_air(T₀) × T / T₀      — 부피·공기 양 일정(새지 않음), 기체 온도 = 잰 물 온도
+//   P_vap(T)  = P_total(T) − P_air(T)   — 화면의 '증기 압력 (측정)'은 이 보정값. 전체 압력은 '센서 압력' 줄에 늘 표시,
+//                                          공기 분압은 '교사용 세부값'에만
 //
-// 센서 모드 개편 (2026-12-11 — 연구책임자 실측에서 막힌 곳: 플라스크가 덜 데워진 채 [적용]·기록 → 음수, 다 데워졌는지 모름,
-// 기준 뒤 센서 압력이 안 보임, 시뮬레이션이 실험과 따로 놂):
-//   플라스크 속 온도 = 센서 압력으로 거꾸로 계산 (vaporMblInferFlaskTemperature — P_air(T₀)·T/T₀ + P_ref(T) = P_total 을 푸는 T).
-//   '다 데워짐' = |수조 − 플라스크 속| ≤ 0.5 °C + 압력 일정 ✓ (vaporMblReadiness). 수조 온도 = 온도 센서(선택, GDX-TMP 등)의
-//   5 s 평균 또는 [적용]한 온도계 값. 입자 시뮬레이션(vapor-app.js)은 이 플라스크 속 온도를 따라감 (기준 전에는 수조 온도).
-//   기록하는 증기 압력의 정의(공기 분압은 수조 온도에서)는 그대로. 문턱(VAPOR_MBL_READY_GAP_C 등)은 잠정값 — 실측으로 조정.
-//
-// 2단계 (2026-12-11 — 수치 모형 tools/vapor-twin 이 보인 것: 위 '다 데워짐' 규칙으로 기록하면 증기 압력이 10–29 % 낮게 나옴.
-// 모형 출력이지 측정이 아님 — 아래 문턱은 모두 잠정값, 실측으로 조정):
-//   데우는 단계의 '다 데워짐' = 압력 정점 규칙. 더 뜨거운 수조로 옮긴 뒤 센서 압력의 60 s 기울기(vaporMblSlopePerMin)가
-//   처음 0 이하가 되는 순간 (VaporMblPeakTracker) — 플라스크가 데워지는 동안 수조는 천천히 식고, 둘이 만나는 순간이 압력 최고점.
-//   그 순간의 수조 온도로 기록: 온도 센서 = 누른 순간의 5 s 평균, 온도계 = 그때 다시 읽은 값 (확인 칸이 저절로 열리고 비어 있음).
-//   식히는 단계·기준 기록에는 쓰지 않음 (1단계 규칙 그대로). 기록 뒤에는 이론값과의 차이가 이 방법에서 흔한 범위 안인지
-//   (vaporMblPointBand·vaporMblAssessPoint), 안전·무결성 안내(과압·62 °C·갑자기 떨어짐), 마무리 점검(vaporMblClosingCheck),
-//   1 Hz 센서 기록 CSV. 측정점 CSV 20 열과 기록값의 정의는 그대로이고, 기록은 어느 경우에도 막지 않음 (확인 창으로 물음).
+// 화면 규칙 (2026-12-12 — 연구책임자 실측 피드백. 설계 docs/17 §19, 결정 docs/10 Phase 12):
+//   '지금 할 일' 한 줄(vaporMblNextStep)이 상태마다 다음 행동을 말하고 누를 버튼을 테두리로 강조. 단계 막대(vaporMblSteps)
+//   = 준비 · 센서 연결 · 실온 기준 · 측정 1·2·3 · 결과. 두 센서가 모두 연결돼야 기준·측정을 함 (남은 센서를 이름으로 안내,
+//   센서가 없으면 시뮬레이션 모드로).
+//   '다 데워짐' = 물 온도 1분 변화(vaporMblTempMinute) +0.2 °C 이하 + 압력이 더 오르지 않음 (vaporMblWaterReadiness — 압력 정점·
+//   평탄은 VaporMblPeakTracker, 10분이 지나도 오르면 '지금 기록해도 됨'), 새 단계 = 앞 측정점(없으면 T₀)에서 물 온도 3 °C
+//   (vaporMblWaterStep). 문턱은 모두 잠정값 — 실측으로 조정 (수치 모형 tools/vapor-twin 의 앱 규칙 RA 가 이 함수들을 돌림).
+//   화면에는 잰 값만: 기준 표와의 비교 판정 — 기록 뒤 평가(vaporMblAssessPoint)·측정 이상(vaporMblCheckPvap)·압력이 거의
+//   오르지 않음(vaporMblCheckNoRise)·센서 압력으로 계산한 플라스크 속 온도(vaporMblInferFlaskTemperature) — 은 화면에 쓰지 않고
+//   AI 튜터 맥락(getContext)과 일부 CSV 열(측정점 `센서_플라스크추정온도_C`, 센서 기록 `상태`)에만. 기준 표 값은 측정값 옆에
+//   두지 않음 (P–T 그래프의 회색 점선·접힌 교사용 세부값에만).
+//   안전·무결성 안내: 과압(센서 압력 − min(P₀, 101.3 kPa) ≥ 25 kPa)·물 62 °C 넘음·갑자기 떨어짐 (떠 있으면 '지금 할 일'이
+//   그 안내를 먼저 보임). 마무리 점검(vaporMblClosingCheck — T₀ ± 2 °C 물에서 물 온도·압력이 멈춘 뒤, 화면에는 기준 때와 지금
+//   압력 두 숫자만), 1 Hz 센서 기록 CSV. 측정점 CSV 20 열과 기록값의 정의는 그대로. 판정('다 데워짐'·압력 일정·기준 확인)은
+//   기록을 막지 않고 확인 창으로 물음 — 막는 것은 값이 없을 때뿐 (기체 압력·온도 센서 값, 압력 값 5초 미만 — preRecordCheck).
+//   화면이 부르지 않는 옛 경로 (2026-12-12 온도계 모드 없앰 — 정리 보류, docs/06 §2-L): vaporMblManualReadiness · 옛
+//   vaporMblReadiness · vaporMblStallText · vaporMblIsReRead 와 온도계 전용 상수. 이전 판 (2026-12-11 — 수조 40·50·60 °C,
+//   온도계 [적용]·확인 칸, 수조 온도와 계산한 플라스크 속 온도의 차이·압력 정점으로 '다 데워짐') 설명은 docs/17 §19 와 git log.
 //
 // 로드 순서: serial.js(createSensorManager) → vernier.js → vapor.js(vaporInterpolatePvap) → vapor-mbl.js → vapor-tutor.js → vapor-app.js → main.js
 // §1 순수 함수·VaporMblSampleBuffer 는 DOM 을 쓰지 않음 — tests/vapor-mbl-test.js 가 vm 으로 직접 로드해 검증.
@@ -85,7 +84,7 @@ const VAPOR_MBL_WATER_RISE_C_PER_MIN = 0.2;
 // 2026-12-11 센서 모드 개편 — 플라스크 속 온도·'다 데워짐'·온도 센서(선택)·단계 막대·압력 그래프.
 // 아래 문턱은 모두 잠정값 — 실측으로 조정. 안내·강조·확인 창 이유에만 쓰며 기록값·CSV 의 '압력 일정' 판정은 바꾸지 않는다.
 const VAPOR_MBL_READY_GAP_C          = 0.5;  // |수조 − 플라스크 속| ≤ 0.5 °C 이고 압력 일정 ✓ → '다 데워짐'
-const VAPOR_MBL_STALL_KPA_PER_MIN    = 0.1;  // 차이 > 0.5 °C 인데 압력 일정 ✓ + |1분 변화| ≤ 0.1 kPa (1분 넘게 그대로) → 기록 허용, 차이 설명
+const VAPOR_MBL_STALL_KPA_PER_MIN    = 0.1;  // 식히는 단계 '다 식음' = |1분 변화| ≤ 0.1 kPa (vaporMblWaterReadiness 'flat', 2026-12-12)·'아직 변하는 중' 문턱. 옛 vaporMblReadiness('차이 > 0.5 °C 인데 …')에도
 const VAPOR_MBL_BATH_AVG_SEC         = 5;    // 온도 센서 — 수조 온도 = 최근 5 s 평균 (0.1 °C 로 반올림)
 const VAPOR_MBL_BATH_DRIFT_SEC       = 30;   // 수조 온도 변화 빠르기 = 최근 30 s 최소제곱 기울기 (°C/분)
 const VAPOR_MBL_BATH_DRIFT_C_PER_MIN = 0.3;  // 이보다 빠르면 '수조 온도가 변하는 중' (기준 기록 안내도 기다림)
@@ -122,7 +121,7 @@ const VAPOR_MBL_OVERPRESSURE_KPA     = 25;   // 센서 압력 − min(기준 P�
 const VAPOR_MBL_OVERPRESSURE_OFF_KPA = 24.5; // 안내를 거두는 값 (문턱 근처에서 깜박이지 않게)
 const VAPOR_MBL_OVERPRESSURE_REF_KPA = 101.3; // 마개가 받는 차압은 바깥 대기압과의 차이 — 기준이 대기압보다 높게 잡혀도(마개를 끼울 때 눌림 등)
                                               // 문턱을 대기압 쪽으로 (= 25 − max(0, P₀ − 101.3), 2026-12-12 D4). P₀ ≤ 101.3 이면 전과 같음
-const VAPOR_MBL_FLASK_HOT_C          = 62;   // 플라스크 속 온도(계산)가 이보다 높으면 '수조가 60 °C를 넘지 않았는지'
+const VAPOR_MBL_FLASK_HOT_C          = 62;   // 플라스크 속 물 온도(온도 센서 — 2026-12-12, 전에는 센서 압력으로 계산한 온도)가 이보다 높으면 '수조가 60 °C를 넘지 않았는지'
 const VAPOR_MBL_FLASK_HOT_OFF_C      = 61.5;
 const VAPOR_MBL_DROP_AVG_SEC         = 0.3;  // 갑자기 떨어짐 — 최근 0.3 s 평균이 직전 0.3 s 평균보다
 const VAPOR_MBL_DROP_KPA             = 0.5;  //   0.5 kPa 이상 낮아지고 (열로는 0.3 s 에 0.25 kPa 를 넘기 어려움)
@@ -1049,7 +1048,7 @@ function vaporMblOverPressure({ baseline, P_total_kPa, prev = false }) {
     return P_total_kPa >= ref + (prev ? VAPOR_MBL_OVERPRESSURE_OFF_KPA : VAPOR_MBL_OVERPRESSURE_KPA);
 }
 
-// 플라스크 속 온도(계산)가 62 °C 를 넘음 (61.5 °C 아래로 내려가야 거둠).
+// 플라스크 속 물 온도가 62 °C 를 넘음 (61.5 °C 아래로 내려가야 거둠). T_flask = 패널이 넘기는 온도 센서 값 (2026-12-12 — 전에는 센서 압력으로 계산한 온도).
 // aboveTable = 센서 압력이 기준 표 맨 위 온도(70 °C)의 기대 압력보다 높음 — 그때는 플라스크 속 온도를 계산할 수 없지만(null)
 // 분명히 뜨거우므로 안내를 유지 (전에는 바로 그때 안내가 사라졌음 — 검토 A-F9)
 function vaporMblFlaskHot({ T_flask, prev = false, aboveTable = false }) {
@@ -1680,7 +1679,7 @@ function vaporMblSnapshot(buffer, nowMs) {
 // 화면 (2026-12-11 개편 — 한 화면에서 입자 모습과 실측을 함께, 늘 '다음에 할 일' 하나. 2026-12-12 화면 줄임·2차 반영):
 //   단계 막대 (준비 → 센서 연결 → 실온 기준 → 측정 1·2·3 → 결과 — 정해 둔 수조 온도 없음)
 //   [왼쪽] 플라스크 속 입자 (vapor-app.js 가 #vapor-mbl-canvas-ct 에 그림 — 이 파일은 따라갈 온도 display.simT_celsius 만 줌)
-//          · 압력 막대(공기 몫 + 수증기 몫) · 입자 모형의 증발·응축 속도
+//          · 압력 막대(공기 몫 + 수증기 몫) · 입자 모형의 증발·응축 속도(최근 2분) · 수증기 입자 수 (2026-12-12)
 //   [오른쪽] '지금 할 일' + 그 단계의 버튼 하나 + 안전 안내 + 센서 연결(기체 압력·온도 센서 같은 꼴, 둘 다 연결되면 한 줄 요약으로 접음)
 //            + 물 온도(온도 센서) + 핵심 값 + 마무리 점검 + 준비 점검 + 교사용 세부값
 //   아래: 센서 압력–시간 그래프 (최근 10분 — ◆ 기준 · ● 측정점) + [센서 기록 CSV 저장]
@@ -2374,7 +2373,8 @@ function initVaporMbl(deps) {
         if (Math.abs(T - baseline.T0_celsius) < VAPOR_MBL_SAME_T_TOL) {
             // 보정식상 이 온도의 값 ≈ 기준 표 값 + (지금 센서 압력 − P₀) — 기준 표와 같게 나오는 것은 센서 압력이 기준 때와 같을 때뿐
             // (물리 점검 D6: '같게 나옵니다'는 틀린 이유였음). 공기가 그대로인지 보려면 [마무리 점검]이 그 일을 함
-            const closingOn = !dom.btnClosing.hidden;
+            // 끝 문장은 '마무리 점검 (선택)' 칸이 보일 때만 (칸 = dom.closing — 버튼 자체는 숨기지 않음. 전에는 버튼을 봐서 늘 붙었음, 2026-12-12c)
+            const closingOn = !dom.closing.hidden;
             reasons.push(`지금 온도(${T} °C)가 기준 온도 T₀(${baseline.T0_celsius} °C)와 거의 같습니다. ` +
                 "이 온도의 증기 압력은 보정식상 기준 표 값에 기준 때와 달라진 센서 압력만큼 더해진 값이라, 증기 압력을 잰 값으로 보기 어렵습니다." +
                 (closingOn ? " 공기 양이 그대로였는지 보려는 것이라면 [마무리 점검]을 누르세요." : ""));
@@ -2841,7 +2841,7 @@ function initVaporMbl(deps) {
             ? `기준 T₀ = ${baseline.T0_celsius} °C` + (baseline.stable ? "" : " · ⚠ 압력이 일정하기 전에 기록")
             : "");
         // 증기 압력 (측정) — 화면의 증기 압력 숫자는 한 번에 하나 (vaporMblPvapView):
-        //   데워지는·식는 중에는 '—' (물 온도로 계산한 값은 그동안 뜻이 없음 — 막대는 나누지 않은 센서 압력),
+        //   데워지는·식는 중에는 '—' (물 온도로 계산한 값은 그동안 뜻이 없음 — 막대는 온도 센서 값으로 나눔, vaporMblPvapView),
         //   그 밖에는 지금 값. 이론값과의 차이는 쓰지 않음 (2026-12-12 — AI 튜터 맥락에만).
         let pvapText = fmt(d.P_vap_kPa);
         let pvapNote = "";
@@ -3071,8 +3071,8 @@ function initVaporMbl(deps) {
             T_flask_celsius: d.T_flask_celsius,
             // ── 2단계 ──
             pvapShown: shown,                               // "live" | "hidden" | "recorded"
-            heatState: last.readiness.state,                // "heating" | "cooling" | "settling" | "ready" | "stalled" | "unknown"
-            heatRule: last.readiness.rule || null,          // 데우는 단계의 ready·stalled: "peak" | "plateau" | "flat" | "falling"
+            heatState: last.readiness.state,                // vaporMblWaterReadiness (2026-12-12): "heating" | "cooling" | "settling" | "ready" | "unknown" ("stalled" 없음)
+            heatRule: last.readiness.rule || null,          // heating = "temp" · 데우는 단계의 ready = "peak" | "plateau" | "flat" · 식히는 단계의 ready = "flat"
             peak: baseline ? {
                 dir: pk.dir, armed: pk.armed, peaked: pk.peaked, plateau: pk.plateau, long: pk.long,
                 since_sec: Math.round(pk.sinceSec),

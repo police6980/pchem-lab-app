@@ -13,8 +13,8 @@
 //   + window.PchemVaporSensor = { getContext } — initVaporApp 안에서 만듦 (2026-12-11 2단계). 센서 패널 맥락을 읽기만 하는 창구
 //     (AI 튜터에 넘기는 것과 같은 객체 — 브라우저 시험 tools/e2e-smoke 가 읽음, 계약 tools/e2e-smoke/contracts.json globals)
 // 기댐 (모두 initVaporApp 실행 때 읽음 — 최상위 실행문 없음):
-//   vapor.js       VaporWorld · mountVaporSketch · drawVaporRateGraph2D (typeof 확인)
-//   vapor-mbl.js   initVaporMbl (typeof 확인 — 없으면 센서 모드 버튼만 끔) · vaporMblFitCanvas (센서 모드 증발·응축 속도 그래프, typeof 확인)
+//   vapor.js       VaporWorld · mountVaporSketch · drawVaporRateGraph2D · drawVaporCountGraph2D (수증기 입자 수 — 2026-12-12) (typeof 확인)
+//   vapor-mbl.js   initVaporMbl (typeof 확인 — 없으면 센서 모드 버튼만 끔) · vaporMblFitCanvas (센서 모드 증발·응축 속도·수증기 입자 수 그래프, typeof 확인)
 //   vapor-tutor.js initVaporTutor · window.PchemVaporTutor (떠나기 전 확인, ?. 로 읽음)
 //   logger.js      downloadCSV · formatTimestampForFilename (측정점 CSV)
 //   main.js 의 공통 이름(speedMultiplier·isPaused·initPlaybackControls)·보일·돌턴·입자운동 파일·ui.js 는 쓰지 않음

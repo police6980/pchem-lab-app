@@ -6,23 +6,23 @@
     <title>CAST — 증기 압력의 동적 평형</title>
     <!-- ?v= = 캐시 무효화 (옛 main.js 캐시 + 새 페이지 파일 → 중복 선언으로 빈 화면 방지). 로컬 js·css 모두 같은 값,
          동결·배포 때 네 페이지(boyle·vapor·dalton·particles)를 함께 올림 — tests/page-boot-test.js 가 빠짐·어긋남을 잡음. vendor/ 는 경로에 버전 -->
-    <link rel="stylesheet" href="css/style.css?v=2026-12-12b">
+    <link rel="stylesheet" href="css/style.css?v=2026-12-12c">
     <!-- defer 로드. docx(보일 보고서 전용)는 로드하지 않음. godirect = Vernier 센서 모드 (버전 고정) -->
     <script src="vendor/p5@1.11.2/lib/p5.min.js" defer></script>
     <script src="vendor/@vernier/godirect@1.8.3/dist/godirect.min.umd.js" defer></script>
-    <script src="js/simulation.js?v=2026-12-12b" defer></script>
-    <script src="js/renderer.js?v=2026-12-12b" defer></script>
-    <script src="js/protocol.js?v=2026-12-12b" defer></script>
-    <script src="js/serial.js?v=2026-12-12b" defer></script>
-    <script src="js/vernier.js?v=2026-12-12b" defer></script>
-    <script src="js/logger.js?v=2026-12-12b" defer></script>
-    <script src="js/tutor.js?v=2026-12-12b" defer></script>
-    <script src="js/ui.js?v=2026-12-12b" defer></script>
-    <script src="js/vapor.js?v=2026-12-12b" defer></script>
-    <script src="js/vapor-mbl.js?v=2026-12-12b" defer></script>
-    <script src="js/vapor-tutor.js?v=2026-12-12b" defer></script>
-    <script src="js/vapor-app.js?v=2026-12-12b" defer></script>
-    <script src="js/main.js?v=2026-12-12b" defer></script>
+    <script src="js/simulation.js?v=2026-12-12c" defer></script>
+    <script src="js/renderer.js?v=2026-12-12c" defer></script>
+    <script src="js/protocol.js?v=2026-12-12c" defer></script>
+    <script src="js/serial.js?v=2026-12-12c" defer></script>
+    <script src="js/vernier.js?v=2026-12-12c" defer></script>
+    <script src="js/logger.js?v=2026-12-12c" defer></script>
+    <script src="js/tutor.js?v=2026-12-12c" defer></script>
+    <script src="js/ui.js?v=2026-12-12c" defer></script>
+    <script src="js/vapor.js?v=2026-12-12c" defer></script>
+    <script src="js/vapor-mbl.js?v=2026-12-12c" defer></script>
+    <script src="js/vapor-tutor.js?v=2026-12-12c" defer></script>
+    <script src="js/vapor-app.js?v=2026-12-12c" defer></script>
+    <script src="js/main.js?v=2026-12-12c" defer></script>
     <!-- fixup 17a 의 <head> 인라인 접힘 스크립트 삭제 — <body> 생성 전에 실행돼 1600px 미만에서
          매번 TypeError (document.body = null). 같은 동작을 main.js 상단(_narrowViewport)이 수행.
          2026-12-11: main.js 는 defer 라 첫 화면 뒤에 돌 수 있어 창이 잠깐 보였다 접혔음 → <body> 바로 뒤 인라인으로 먼저 접음 (네 페이지 공통). -->

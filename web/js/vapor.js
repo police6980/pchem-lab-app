@@ -1,6 +1,30 @@
 // =============================================================
 // vapor.js — 증기 압력 시뮬 본체
 //
+// ★ 2026-12-12 입자 그림 단순화 (연구책임자: '화면이 색·화살표·개수 때문에 너무 복잡함' → 비교 캡처 A–D 가운데
+//   '화살표 빼고 수증기 점 절반도' = D 안). 물리 (사건 수·압력·속도) 는 그대로 — 그리기만 바뀜.
+//   나온 이유: 2026-11-27 물리 보정 뒤 가시 사건이 25 °C 약 10 /s·65 °C 약 72 /s 로 늘어 (아래 '시각 강조' 설계 당시 약 3.5 /s),
+//     표시 비율 0.4 (2026-12-11) 뒤에도 물 표면 띠에 화살표·번짐·퍼지는 고리가 겹쳤음 (57 °C 센서 그림 한 순간: 수증기 점 약 510 ·
+//     화살표 40 · 번지는 노란 입자 26 · 고리 달린 분홍 자리 39, 색 7 가지 — 브라우저 측정).
+//   · 화살표 (위 = 증발·아래 = 응축 — this.flashes·_addFlash·drawFlashes) 폐기.
+//   · 표시 = 노란 입자 (방금 증발, 조금 크게) · 분홍 자리 (방금 응축) 두 가지만 — 굵은 테두리·퍼지는 고리 없이
+//     평범한 점, mark_hold_sec 그대로 + mark_fade_sec 사라짐. 노란 입자는 노랑 → 흰색 → 하늘색 (곧장 섞으면 중간이 회색).
+//   · 번쩍임 (같은 날 정정 — 연구책임자 '번쩍이는 효과는 있어야'): 사건 순간 mark_flash_sec (0.6 s) 동안만 빛 번짐
+//     (shadowBlur mark_flash_glow_px → 0)·점이 잠깐 크고 밝음. 이전처럼 표시 시간 내내 번지지 않아, 57 °C 센서 그림에서
+//     동시에 번쩍이는 표시 약 11 개 (이전: 번지는 노란 입자 26 + 고리 달린 분홍 39 + 화살표 40 — 브라우저 측정).
+//   · 표면 입자의 운동 에너지 색 (빨강↔남색, 시각 KE random walk) 폐기 → 액체와 같은 색. 이 모형은 증발할 표면 입자를
+//     무작위로 고르고 속도는 유출 MB 에서 새로 뽑으므로, 빨간 입자가 잘 증발하는 듯 보이는 색은 인과가 없었음.
+//   · 증발·응축 속도 그래프 선 = 표시와 같은 색 계열 (rate_color_evap 노랑·rate_color_cond 분홍 — 이전 파랑·주황은
+//     파랑 = 수증기 입자와 겹쳤음).
+//   · 센서 모드 그림의 수증기 점 절반 — vapor-app.js 가 k (pressure_per_visible_gas_kPa) 를 2 배로 넘김 (같은 압력에서 가시 입자 절반).
+//   · params 폐기 키: evap_flash_color·cond_flash_color·flash_*·gas_birth_*·condense_grid_*·condense_pulse_*·color_KE_*·
+//     surface_opacity·surface_KE_visual_* → 새 키 evap_mark_color·cond_mark_color·mark_hold_sec·mark_fade_sec·mark_flash_sec·mark_flash_glow_px.
+//   아래 이력 가운데 화살표·형광·표면 색 설명은 이 결정으로 대체 (이력은 보존).
+//   · 2차 (같은 날, 연구책임자 '불평형일 때 증발과 응축 속도 차이가 많이 나 보이게' — 비교 캡처 ② 안):
+//     증발·응축 속도 그래프의 두 곡선 사이 띠 = 더 많은 쪽 색 (노랑 = 증발이 많음, 분홍 = 응축이 많음 — 전에는 늘 분홍),
+//     센서 모드 그래프는 최근 2분만·세로축 = 그 구간 범위 (drawVaporRateGraph2D opt.recentSec),
+//     센서 모드 입자 모형은 포획 확률 × 0.4 (평형까지 시간 2.5 배 — vapor-app.js vaporSensorWorldConfig). 이 파일의 물리는 그대로.
+//
 // ★ 2026-11-27 재결정: 물리 보정 + 기준 표 정량 정합 (연구책임자 결정 "기준 표에 맞추고 물리도 고친다")
 //   이전 결정 '정공법 회귀 — 시뮬 P 정량 정합 시도 폐기 (calibration 폐기)' (fixup 8) 와 아래 '활성 명세 — 시뮬 모델'
 //   중 이 블록과 다른 항목은 이 재결정으로 대체한다 (이력은 아래에 보존).
@@ -35,7 +59,7 @@
 //             ρ 0.7 → 0.05: 화면 입자 수는 k 가 정하고 (25 °C 약 90 개 — fixup 15k 의 93 개와 같은 밀도),
 //             통계 표본 N = N_vis/ρ 를 키워 압력 잡음 (25 °C 약 2 %)·rate 잡음을 줄임.
 //     · 평형 감지: 5-state 그대로 + 시작·온도 변경 뒤 equilibrium_warmup_sec 판정 대기 (_maybeTickRateAndLog).
-//   그대로: public API (getter·메서드 이름과 의미), 평형 5-state, rate EMA·그래프, 화살표·형광 강조, ghost 구조.
+//   그대로: public API (getter·메서드 이름과 의미), 평형 5-state, rate EMA·그래프, 화살표·형광 강조 (2026-12-12 폐기 — 맨 위), ghost 구조.
 //   의미가 바뀐 것: evapRatePerParticlePerSec() = Hertz–Knudsen 값 (이전 Boltzmann factor),
 //                   pressureKPa = 이상 기체 N·T/V (같은 N 에서도 T 에 비례 — 이전 N 만).
 //   추가 getter (진단·시험용): ghostGasCount, saturationPressureKPa, gasSigmaPxPerSec, gasMeanSpeedPxPerSec,
@@ -463,13 +487,6 @@ function vaporSampleGaussian() {
     return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
 }
 
-// 2D 맥스웰–볼츠만 운동 에너지 — 정확한 분포 (2026-11-27 수정).
-// 자유도 2 → E 는 지수 분포 p(E) = e^(−E/kT)/kT, 평균 kT. (이전: 정규분포 근사 mean=kT, sd=kT/√2, 0 미만 절단)
-// 표면 입자 색(시각 KE) 에 씀.
-function vaporSampleMBKE(kT) {
-    return -kT * Math.log(1 - Math.random());   // 1 − U ∈ (0, 1]
-}
-
 // 액체 표면에서 나오는 분자의 속도 (2D 유출 분포 = flux-weighted 맥스웰–볼츠만, 2026-11-27).
 //   표면에 수직(위) 성분 |v_y| ~ Rayleigh(σ): 빠른 분자일수록 단위 시간에 표면을 더 많이 지나가므로 v_y 가중
 //   표면에 나란한 성분 v_x ~ N(0, σ²)
@@ -499,12 +516,6 @@ function vaporSamplePoisson(lambda) {
         }
     }
     return k;
-}
-
-// ── KE → 색 (느림 진청 → 빠름 적, 단순 lerp) ──
-function vaporColorFromKE(p, ke, slowColor, fastColor, keMin, keMax) {
-    const t = Math.max(0, Math.min(1, (ke - keMin) / (keMax - keMin)));
-    return p.lerpColor(slowColor, fastColor, t);
 }
 
 class VaporWorld {
@@ -573,8 +584,7 @@ class VaporWorld {
             }
         }
 
-        // ── SurfaceParticle (색 = 시각 KE, 좌우 진동 — 증발 사건과는 독립) ──
-        this._visualKT = 1.0;   // _applyTemperatureState 에서 T/T_ref 로 갱신
+        // ── SurfaceParticle (좌우 진동 — 액체와 같은 색, 증발 사건과는 독립. 운동 에너지 색은 2026-12-12 폐기) ──
         this.surfaceParticles = [];
         for (let cx = 0; cx < cols; cx++) {
             const x0 = this.box.x + (cx + 0.5) * cellSize;
@@ -593,11 +603,12 @@ class VaporWorld {
         // 압력·rate 통계 = (가시 + ghost) × ρ = 가시 등가 → 잡음 ∝ 1/√(N_vis/ρ).
         // 표면 사건 자리 수 N_s = 가시 표면 + ghost 표면 (ghost_surface_count) — 증발 사건률 식의 N_s.
         this.ghostVisibleRatio = Math.min(1, Math.max(1e-3, cfg.ghost_gas_visible_ratio ?? 0.05));
-        // 표면 사건 표시 비율 q (2026-12-11, event_mark_fraction) — 가시 증발·응축 사건 가운데 화살표·형광 표시
+        // 표면 사건 표시 비율 q (2026-12-11, event_mark_fraction) — 가시 증발·응축 사건 가운데 표시
         //   (막 나온 노란 입자, 응축한 분홍 자리) 를 붙이는 비율. 동시에 보이는 표시 수 = 사건률 × 표시 시간이라
-        //   전부 표시하면 55 °C 위에서 표면이 화살표 벽·분홍 띠가 됐음 (65 °C 측정: 화살표 약 145·분홍 약 140·노란 입자 약 100 개).
-        //   · 모든 온도에서 같은 비율 → 표시 수는 그대로 사건률에 비례 (뜨거울수록 화살표가 많음)
-        //   · 증발·응축에 같은 비율 → 평형에서 위·아래 화살표 수가 같음
+        //   전부 표시하면 55 °C 위에서 표면이 화살표 벽·분홍 띠가 됐음 (65 °C 측정: 화살표 약 145·분홍 약 140·노란 입자 약 100 개.
+        //   화살표는 2026-12-12 폐기 — 맨 위).
+        //   · 모든 온도에서 같은 비율 → 표시 수는 그대로 사건률에 비례 (뜨거울수록 표시가 많음)
+        //   · 증발·응축에 같은 비율 → 평형에서 노란 입자·분홍 자리 수가 같음
         //   · 입자 수·압력·증발/응축 속도(숫자·그래프)는 표시와 무관 — 모든 사건을 그대로 셈
         //   · 난수를 쓰지 않고 사건마다 q 를 더해 1 을 넘을 때 표시 → 물리 난수열이 q 와 무관 (같은 시드 = 같은 궤적)
         //   키가 없으면 1 (전부 표시, 2026-11-28 동결본과 같음). 처음 사건은 표시되게 1 − q 에서 시작.
@@ -610,12 +621,8 @@ class VaporWorld {
         this._ghostEvapWin = 0;
         this._ghostCondWin = 0;
 
-        // ── Flash queue (fixup 15a redo v4 — 매칭 폐기, 단순 자연 fade only) ──
-        // hold (full alpha) + linear fade out → 자연 splice
-        // 양쪽 독립 fade, 동시 visible 수 = 사건 빈도 비례
-        this.flashes = [];
-
-        // ── Condense location markers (표면 격자에 주황 ring 2초) ──
+        // ── 응축한 자리 표시 (분홍 점, mark_hold_sec + mark_fade_sec — drawCondenseHighlights).
+        //    화살표 큐 (this.flashes, fixup 15a redo v4) 는 2026-12-12 폐기 ──
         this.condenseHighlights = [];
 
         // 시뮬 경과 시간 (학교 실험 정합 표시용)
@@ -702,7 +709,6 @@ class VaporWorld {
         const theta = (this.T_celsius + VAPOR_KELVIN) / this.T_ref_K;   // T/T_ref (절대 온도 비)
         this._theta = theta;
         this._sigma = (cfg.gas_mb_sigma_px_per_s ?? 110) * Math.sqrt(theta);
-        this._visualKT = theta;   // 표면 입자 색 (시각 KE 평균 ∝ T)
         // 열진동 진폭 ∝ √T (조화 진동자 등분배: ½·k·A² ~ k_B·T) — 기준 온도에서 surface_jitter_amp_px
         const amp = (cfg.surface_jitter_amp_px ?? 2) * Math.sqrt(theta);
         this._surfaceJitterPx = amp;
@@ -763,7 +769,6 @@ class VaporWorld {
         // fixup 10: relChange 점프 차단 (이전 T P 잔재 X)
         this._pressureSmoothedPrev = null;
         // pressure EMA 자체는 그대로 — 새 plateau 도달까지 자연 추적
-        // fixup 15a redo v4 — T 변경 시 화살표 손대지 X (자연 fade 로 1초 내 정리)
     }
 
     // 온도를 조금씩 따라가기 (센서 모드, 2026-12-11) — 앱이 약 2 Hz 로 '센서 압력으로 계산한 플라스크 속 온도'를 넘김.
@@ -832,15 +837,10 @@ class VaporWorld {
     }
 
     _makeSurfaceParticle(x0, y0) {
-        const ke = vaporSampleMBKE(this._visualKT);
-        const targetChangeMs = (this.cfg.surface_KE_visual_target_change_sec ?? 2.0) * 1000;
         return {
             x0, y0,
             x: x0, y: y0,
             phase: Math.random() * Math.PI * 2,
-            ke: ke,
-            ke_target: ke,
-            ke_target_next_change_t: performance.now() + Math.random() * targetChangeMs,
         };
     }
 
@@ -851,7 +851,7 @@ class VaporWorld {
     //   증발/응축 '/s' 는 사건 수를 빈 시간까지 나눠 거의 0 이 됐음. 기준 시각을 버린 만큼 미루면 이 시간들이 모두
     //   '시뮬레이션이 돈 시간' 이 됨 (확정 시각·CSV 시뮬_평형도달_s 포함).
     // 미루는 것: startT·_lastUpdateT (경과·확정 시각), _conditionChangedAt (판정 대기), _equilibriumHoldStart (유지 — 시작했을 때만),
-    //   _lastStatsT (1 s tick), 그리기 시각 (기체 형광·화살표·응축 표시·표면 색 바꿈 — 사건 빈도와 같은 시간으로 보이게).
+    //   _lastStatsT (1 s tick), 그리기 시각 (노란 입자·분홍 자리 표시 — 사건 빈도와 같은 시간으로 보이게).
     // 0 이하·수가 아닌 값은 무시. (frame 사이에 setTemperature 로 바뀐 _conditionChangedAt 도 같은 양을 미뤄, 5 fps 아래에서는
     //   판정 대기가 최대 한 frame 만큼 길어질 수 있음 — 늦어지는 쪽이라 그대로 둠)
     shiftWallClock(ms) {
@@ -863,9 +863,7 @@ class VaporWorld {
         if (this._equilibriumHoldStart != null) this._equilibriumHoldStart += d;
         this._lastStatsT += d;
         for (const g of this.gasParticles) if (g.birth_time != null) g.birth_time += d;
-        for (const f of this.flashes) f.t_start += d;
         for (const c of this.condenseHighlights) c.t_start += d;
-        for (const sp of this.surfaceParticles) sp.ke_target_next_change_t += d;
     }
 
     update(dt) {
@@ -874,7 +872,7 @@ class VaporWorld {
         this._lastUpdateT = nowMs;
         const tSec = nowMs / 1000;
 
-        // 1) 액체 격자 열진동 + 표면 입자 진동·시각 KE
+        // 1) 액체 격자 열진동 + 표면 입자 진동
         this._updateLiquidVisual(tSec);
 
         // 2) 증발 — 표면 전체 사건 수 ~ Poisson(r_e·N_s·dt), 사건마다 ρ 로 가시/ghost 분기
@@ -897,11 +895,9 @@ class VaporWorld {
 
         // 7) 매 1초: rate 샘플 + stats log
         this._maybeTickRateAndLog();
-        // fixup 15a redo v4 — 매칭 로직 폐기 (drawFlashes 자연 fade only)
     }
 
     _updateLiquidVisual(tSec) {
-        const cfg = this.cfg;
         // 액체 격자 — 자리 고정 + 열진동 (2026-11-27, 진폭 ∝ √T)
         const aL = this._latticeJitterPx;
         if (aL > 0) {
@@ -910,24 +906,14 @@ class VaporWorld {
                 m.y = m.y0 + aL * Math.sin(m.wy * tSec + m.phy);
             }
         }
-        // 표면 입자 — 좌우 진동 (진폭 ∝ √T) + 시각 KE smooth random walk (색, 평균 ∝ T)
+        // 표면 입자 — 좌우 진동 (진폭 ∝ √T). 운동 에너지 색 (시각 KE random walk) 은 2026-12-12 폐기 — 맨 위
         const aS = this._surfaceJitterPx;
-        const smoothFactor = cfg.surface_KE_visual_smooth_factor ?? 0.05;
-        const targetChangeMs = (cfg.surface_KE_visual_target_change_sec ?? 2.0) * 1000;
-        const visualKT = this._visualKT;
-        const now = performance.now();
         for (const sp of this.surfaceParticles) {
             sp.x = sp.x0 + aS * Math.cos(2 * Math.PI * tSec + sp.phase);
-            if (now >= sp.ke_target_next_change_t) {
-                sp.ke_target = vaporSampleMBKE(visualKT);
-                sp.ke_target_next_change_t = now + targetChangeMs * (0.5 + Math.random());
-            }
-            sp.ke += (sp.ke_target - sp.ke) * smoothFactor + (Math.random() - 0.5) * 0.05;
-            if (sp.ke < 0) sp.ke = 0;
         }
     }
 
-    // 이번 가시 사건에 표시(화살표·형광)를 붙일지 — 누적값에 q 를 더해 1 을 넘으면 표시하고 1 을 뺌
+    // 이번 가시 사건에 표시(노란 입자·분홍 자리)를 붙일지 — 누적값에 q 를 더해 1 을 넘으면 표시하고 1 을 뺌
     // (q = 0.4 → 5 사건에 2 번, 고르게). accKey = "_evapMarkAcc" | "_condMarkAcc" (증발·응축 따로 셈).
     _takeMark(accKey) {
         const q = this.eventMarkFraction;
@@ -967,7 +953,7 @@ class VaporWorld {
 
     // 가시 Gas spawn — 표면 입자 자리에서 유출 MB 분포로 (2026-11-27: 이전 [gas_spawn_KE_min, max] 균등·T 무관)
     // 떠난 자리는 액체 속 다른 분자가 채운 것으로 보고 표면 입자를 새로 만듦 (색·위상 새로).
-    // 표시(위 화살표 + 노란 형광 = birth_time)는 사건의 event_mark_fraction 만 — 나머지는 birth_time null (보통 색으로 나옴).
+    // 표시(노란 입자 = birth_time)는 사건의 event_mark_fraction 만 — 나머지는 birth_time null (보통 색으로 나옴).
     _spawnGasFromSurface(idx) {
         const sp = this.surfaceParticles[idx];
         const { vx, vy } = vaporSampleEffusionVelocity(this._sigma);
@@ -978,7 +964,6 @@ class VaporWorld {
             birth_time: marked ? performance.now() : null,
         });
         this._evapWin++;
-        if (marked) this._addFlash(sp.x, sp.y, this.cfg.evap_flash_color || "#2563EB", "up");
         this.surfaceParticles[idx] = this._makeSurfaceParticle(sp.x0, sp.y0);
     }
 
@@ -1107,15 +1092,6 @@ class VaporWorld {
         }
     }
 
-    _addFlash(x, y, colorStr, dir) {
-        // fixup 15a redo v4 — 단순 push (매칭 / max cap 폐기, 자연 fade 만)
-        this.flashes.push({
-            x, y, color: colorStr,
-            dir: dir || "up",  // "up" = 증발 / "down" = 응축
-            t_start: performance.now(),
-        });
-    }
-
     // 응축 (2026-11-27): 표면에 닿은 분자는 포획 확률 s 로 응축, 아니면 탄성 반사.
     // KE 문턱 (E_capture, '느린 분자만 응축') 폐기 — 문턱이 있으면 빠른 분자만 기체에 남아 기체가 T 보다
     // 뜨거운 분포가 되고, 감속 장치(천장 손실 등)가 있어야만 응축이 일어나는 구조였음 ('느려져서 액체가 된다' 오개념).
@@ -1123,11 +1099,9 @@ class VaporWorld {
     _evalCondensation() {
         const floor = this._gasFloor;
         const s = this.stickingCoefficient;
-        const liquidTop = this.liquidTopY;
-        const condColor = this.cfg.cond_flash_color || "#EA580C";
         const cellSize = 2 * this.r;
 
-        // Visible 가스 — flash + cond highlight 마커 (제자리 압축, 순서 유지). 마커는 _takeMark 가 고른 사건만
+        // Visible 가스 — 응축한 자리 표시 (분홍, 제자리 압축, 순서 유지). 표시는 _takeMark 가 고른 사건만
         const gas = this.gasParticles;
         let w = 0;
         for (let i = 0; i < gas.length; i++) {
@@ -1135,8 +1109,7 @@ class VaporWorld {
             if (g.vy > 0 && g.y >= floor) {
                 if (Math.random() < s) {
                     this._condWin++;
-                    if (this._takeMark("_condMarkAcc")) {   // 표시(아래 화살표 + 분홍 자리)는 사건의 event_mark_fraction 만
-                        this._addFlash(g.x, liquidTop, condColor, "down");
+                    if (this._takeMark("_condMarkAcc")) {   // 표시(분홍 자리)는 사건의 event_mark_fraction 만
                         const colIdx = Math.floor((g.x - this.box.x) / cellSize);
                         const sp = this.surfaceParticles[
                             Math.max(0, Math.min(this.surfaceParticles.length - 1, colIdx))
@@ -1375,187 +1348,86 @@ class VaporWorld {
         }
     }
 
+    // 입자 그림 (2026-12-12 단순화 — 맨 위): 액체·표면 = liquid_color, 기체 = gas_color, 표시는 두 가지만 —
+    //   방금 증발 = 노란 입자 (evap_mark_color, 여기) · 방금 응축 = 분홍 자리 (cond_mark_color, drawCondenseHighlights).
+    //   사건 순간 mark_flash_sec 동안만 번쩍 (빛 번짐 shadowBlur mark_flash_glow_px → 0, 점이 잠깐 크고 밝음), 그 뒤 평범한 점으로
+    //   mark_hold_sec 까지 + mark_fade_sec 사라짐. 테두리·고리·화살표 없음. 그린 뒤 shadowBlur 0 으로 되돌림 (다음 그림에 번짐이 새지 않게).
     drawMolecules(p) {
         const cfg = this.cfg;
         const r = this.r;
         const liquidColor = p.color(cfg.liquid_color || "#1E40AF");
         const liquidOpacity = cfg.liquid_opacity ?? 1.0;
         liquidColor.setAlpha(Math.max(0, Math.min(255, Math.round(liquidOpacity * 255))));
-        const slow = p.color(cfg.color_KE_slow || "#1E3A8A");
-        const fast = p.color(cfg.color_KE_fast || "#DC2626");
-        const keMin = cfg.color_KE_min_for_HSB ?? 0.0;
-        const keMax = cfg.color_KE_max_for_HSB ?? 5.0;
 
-        // Liquid lattice (톤 다운된 단색 + opacity)
+        // 액체 격자 + 표면 입자 — 같은 색
         p.noStroke();
         p.fill(liquidColor);
-        for (const m of this.liquidLattice) {
-            p.circle(m.x, m.y, r * 2);
-        }
+        for (const m of this.liquidLattice) p.circle(m.x, m.y, r * 2);
+        for (const sp of this.surfaceParticles) p.circle(sp.x, sp.y, r * 2);
 
-        // Surface particles (반투명, KE 색)
-        const surfaceOpacity = cfg.surface_opacity ?? 0.55;
-        const surfaceAlpha = Math.max(0, Math.min(255, Math.round(surfaceOpacity * 255)));
-        for (const sp of this.surfaceParticles) {
-            const col = vaporColorFromKE(p, sp.ke, slow, fast, keMin, keMax);
-            col.setAlpha(surfaceAlpha);
-            p.fill(col);
-            p.circle(sp.x, sp.y, r * 2);
-        }
-
-        // Gas particles — fixup 15o: KE 매핑 폐기 → 단일 색 (cfg.gas_color, 액체보다 연한 파랑).
-        //                  막 나온 입자는 형광 노랑 전체 색 (1.5s hold + 0.5s fade) + glow 보존.
+        // 기체 — 보통 입자를 먼저 한 색으로 그리고, 방금 증발한 (표시가 붙은) 입자는 그 위에 노랑으로
         const gasR = this.gasRadius;
-        const fluorYellowStr = cfg.gas_birth_color_fluorescent || "#FCD34D";
-        const holdMs = (cfg.gas_birth_fluor_hold_sec ?? 1.5) * 1000;
-        const fadeMs = (cfg.gas_birth_fluor_fade_sec ?? 0.5) * 1000;
-        const totalMs = holdMs + fadeMs;
-        const fluorStrokePx = cfg.gas_birth_stroke_px ?? 4.5;
-        const fluorBlur = cfg.gas_birth_glow_blur_px ?? 25;
-        const gasColor = p.color(cfg.gas_color || "#60a5fa");  // fixup 15o 단일 가스 색
+        const gasColor = p.color(cfg.gas_color || "#60a5fa");
+        const markHex = cfg.evap_mark_color || "#EAB308";
+        const markColor = p.color(markHex);
+        const white = p.color(255);
+        const holdMs = (cfg.mark_hold_sec ?? 1.5) * 1000;
+        const fadeMs = Math.max(1, (cfg.mark_fade_sec ?? 0.5) * 1000);
+        const flashMs = Math.max(0, (cfg.mark_flash_sec ?? 0.6) * 1000);
+        const glowPx = cfg.mark_flash_glow_px ?? 26;
+        const ctx = p.drawingContext;
         const now = performance.now();
+        const marked = [];   // [입자, 나이 ms, 입자, 나이 ms, …]
+        p.fill(gasColor);
         for (const g of this.gasParticles) {
-            const ageMs = now - (g.birth_time || 0);
-            let fillCol;
-            let fluorAlpha = 0;
-            if (ageMs < holdMs) {
-                fillCol = p.color(fluorYellowStr);
-                fluorAlpha = 1.0;
-            } else if (ageMs < totalMs) {
-                const t = (ageMs - holdMs) / fadeMs;
-                fillCol = p.lerpColor(p.color(fluorYellowStr), gasColor, t);
-                fluorAlpha = 1 - t;
-            } else {
-                fillCol = gasColor;
-                fluorAlpha = 0;
-            }
-
-            if (fluorAlpha > 0) {
-                if (p.drawingContext) {
-                    p.drawingContext.shadowColor = fluorYellowStr;
-                    p.drawingContext.shadowBlur = fluorBlur * fluorAlpha;
-                }
-                const stCol = p.color(fluorYellowStr);
-                stCol.setAlpha(fluorAlpha * 255);
-                p.stroke(stCol);
-                p.strokeWeight(fluorStrokePx);
-            } else {
-                p.noStroke();
-                if (p.drawingContext) {
-                    p.drawingContext.shadowBlur = 0;
-                }
-            }
-            p.fill(fillCol);
+            const age = (g.birth_time == null) ? Infinity : now - g.birth_time;
+            if (age < holdMs + fadeMs) { marked.push(g, age); continue; }
             p.circle(g.x, g.y, gasR * 2);
         }
-        // Reset state after gas loop
-        if (p.drawingContext) p.drawingContext.shadowBlur = 0;
-        p.noStroke();
+        // 사라질 때 노랑 → 흰색 → 하늘색 (곧장 섞으면 중간이 회색), 크기 +3 px → 보통.
+        // 막 나온 순간 (나이 < flashMs) 은 번쩍 — f = 1 → 0 만큼 빛 번짐·크기 (+5 px)·밝기 (흰색 쪽으로 0.6)
+        for (let i = 0; i < marked.length; i += 2) {
+            const g = marked[i];
+            const age = marked[i + 1];
+            const t = age <= holdMs ? 0 : Math.min(1, (age - holdMs) / fadeMs);
+            const f = age < flashMs ? 1 - age / flashMs : 0;
+            if (ctx) { ctx.shadowColor = markHex; ctx.shadowBlur = glowPx * f; }
+            const col = t < 0.5 ? p.lerpColor(markColor, white, t * 2) : p.lerpColor(white, gasColor, t * 2 - 1);
+            p.fill(f > 0 ? p.lerpColor(col, white, 0.6 * f) : col);
+            p.circle(g.x, g.y, gasR * 2 + 3 * (1 - t) + 5 * f);
+        }
+        if (ctx) ctx.shadowBlur = 0;
     }
 
-    // ── Condense location markers (표면 격자에 형광 핑크 전체 색 + 외곽 펄스) ──
+    // 방금 응축한 자리 — 분홍 점 (cond_mark_color, 표면 입자보다 조금 크게). 응축한 순간 mark_flash_sec 동안 번쩍 (노란 입자와 같은 방식),
+    // mark_hold_sec 까지 그대로 + mark_fade_sec 투명해짐. 다 사라진 표시는 여기서 큐에서 뺌 (그리지 않는 시험에서는 쌓임 = 붙은 표시 수).
     drawCondenseHighlights(p) {
         const cfg = this.cfg;
-        const holdMs = (cfg.condense_grid_fluor_hold_sec ?? 1.5) * 1000;
-        const fadeMs = (cfg.condense_grid_fluor_fade_sec ?? 0.5) * 1000;
-        const totalMs = holdMs + fadeMs;
-        const sw = cfg.condense_grid_stroke_px ?? 4.5;
-        const blur = cfg.condense_grid_glow_blur_px ?? 25;
-        const colorStr = cfg.condense_grid_color_fluorescent || "#F472B6";
-        const pulseDur = (cfg.condense_pulse_duration_sec ?? 1.0) * 1000;
-        const pulseRMax = cfg.condense_pulse_radius_max_px ?? 24;
-        const ringR = this.r + 1;
+        const holdMs = (cfg.mark_hold_sec ?? 1.5) * 1000;
+        const fadeMs = Math.max(1, (cfg.mark_fade_sec ?? 0.5) * 1000);
+        const flashMs = Math.max(0, (cfg.mark_flash_sec ?? 0.6) * 1000);
+        const glowPx = cfg.mark_flash_glow_px ?? 26;
+        const colorStr = cfg.cond_mark_color || "#EC4899";
+        const diameter = (this.r + 1.5) * 2;
+        const ctx = p.drawingContext;
+        const white = p.color(255);
         const now = performance.now();
         const remain = [];
-
+        p.noStroke();
         for (const ch of this.condenseHighlights) {
             const elapsed = now - ch.t_start;
-            if (elapsed >= totalMs) continue;
-
-            // 외곽 펄스 (반경 r+1 → pulseRMax, 1초)
-            if (elapsed < pulseDur) {
-                const pt = elapsed / pulseDur;
-                const pulseR = ringR + pt * (pulseRMax - ringR);
-                const pulseCol = p.color(colorStr);
-                pulseCol.setAlpha((1 - pt) * 200);
-                p.noFill();
-                p.stroke(pulseCol);
-                p.strokeWeight(2);
-                if (p.drawingContext) p.drawingContext.shadowBlur = 0;
-                p.circle(ch.x, ch.y, pulseR * 2);
-            }
-
-            // 내부 형광 핑크 (1.5s hold + 0.5s fade) + glow + stroke
-            let fillAlpha = 1.0;
-            if (elapsed > holdMs) {
-                fillAlpha = 1 - (elapsed - holdMs) / fadeMs;
-            }
-            const fillCol = p.color(colorStr);
-            fillCol.setAlpha(fillAlpha * 255);
-            const strokeCol = p.color(colorStr);
-            strokeCol.setAlpha(fillAlpha * 255);
-            if (p.drawingContext) {
-                p.drawingContext.shadowColor = colorStr;
-                p.drawingContext.shadowBlur = blur * fillAlpha;
-            }
-            p.stroke(strokeCol);
-            p.strokeWeight(sw);
-            p.fill(fillCol);
-            p.circle(ch.x, ch.y, ringR * 2);
-
+            if (elapsed >= holdMs + fadeMs) continue;
+            const a = elapsed <= holdMs ? 1 : 1 - (elapsed - holdMs) / fadeMs;
+            const f = elapsed < flashMs ? 1 - elapsed / flashMs : 0;
+            if (ctx) { ctx.shadowColor = colorStr; ctx.shadowBlur = glowPx * f; }
+            const col = f > 0 ? p.lerpColor(p.color(colorStr), white, 0.6 * f) : p.color(colorStr);
+            col.setAlpha(Math.round(a * 255));
+            p.fill(col);
+            p.circle(ch.x, ch.y, diameter + 5 * f);
             remain.push(ch);
         }
-        // Reset state
-        if (p.drawingContext) p.drawingContext.shadowBlur = 0;
-        p.noStroke();
+        if (ctx) ctx.shadowBlur = 0;
         this.condenseHighlights = remain;
-    }
-
-    // ── Flash queue 렌더 (fixup 15a redo v4 — hold + linear fade, 양쪽 독립) ──
-    drawFlashes(p) {
-        const cfg = this.cfg;
-        const durationMs = (cfg.flash_duration_sec ?? 1.0) * 1000;
-        const holdMs = (cfg.flash_hold_sec ?? 0.5) * 1000;
-        const fadeMs = Math.max(1, durationMs - holdMs);
-        const arrowLen = cfg.flash_arrow_length_px ?? 30;
-        const arrowThick = cfg.flash_arrow_thickness_px ?? 2.5;
-        const headSize = 5;
-        const now = performance.now();
-        const remain = [];
-
-        for (const f of this.flashes) {
-            const elapsed = now - f.t_start;
-            if (elapsed >= durationMs) continue;
-            const alpha = (elapsed < holdMs)
-                ? 255
-                : Math.max(0, (1 - (elapsed - holdMs) / fadeMs)) * 255;
-            const col = p.color(f.color);
-            col.setAlpha(alpha);
-            // 화살표
-            //   up   (증발): tail 표면, tip 위 (기체 영역)
-            //   down (응축): tail 표면 위 arrowLen px (기체 영역), tip 표면 살짝 위
-            let tail, tip;
-            if (f.dir === "down") {
-                tail = f.y - arrowLen;
-                tip = f.y - 1;
-            } else {
-                tail = f.y;
-                tip = f.y - arrowLen;
-            }
-            p.noFill();
-            p.stroke(col);
-            p.strokeWeight(arrowThick);
-            p.line(f.x, tail, f.x, tip);
-            // 화살촉
-            p.noStroke();
-            const fillCol = p.color(f.color);
-            fillCol.setAlpha(alpha);
-            p.fill(fillCol);
-            const baseY = f.dir === "down" ? tip - headSize : tip + headSize;
-            p.triangle(f.x, tip, f.x - headSize * 0.7, baseY, f.x + headSize * 0.7, baseY);
-            remain.push(f);
-        }
-        this.flashes = remain;
     }
 
 }
@@ -1571,34 +1443,34 @@ function vaporHexToRgba(hex, alpha) {
 }
 
 // 범례 = 증발·응축 (시뮬레이션 모드·센서 모드 같은 말 — 2026-12-11 2단계에서 센서 모드의 '응결'을 '응축'으로 통일)
-function drawVaporRateGraph2D(ctx, world, cfg, W, H) {
-    const evapColor = cfg.rate_color_evap || "#2563EB";
-    const condColor = cfg.rate_color_cond || "#EA580C";
-    const yMin = cfg.rate_y_min ?? 1.0;
+// 두 곡선 사이 띠 = 더 많은 쪽 색 (2026-12-12 2차, 연구책임자 '불평형일 때 증발과 응축 속도 차이가 많이 나 보이게') —
+//   노랑 (evap_mark_color) = 증발이 많음 (수증기 늘어남), 분홍 (cond_mark_color) = 응축이 많음 (줄어듦). 곡선이 엇갈리는 칸은
+//   만나는 점에서 나눠 칠함. 색마다 경로 하나로 한 번에 칠함 (칸마다 칠하면 이음매가 비침). 전에는 늘 분홍 (증발이 많을 때도).
+// opt.recentSec (센서 모드, 2026-12-12 2차): 최근 recentSec 초만 — 오른쪽 끝 = 지금 (기록이 짧으면 오른쪽부터 채움),
+//   세로축 = 그 구간 두 곡선의 범위 (0 에서 시작하지 않음, 최소 폭 = 평균 × VAPOR_RATE_RECENT_MIN_SPAN, 위아래 10 % 여유),
+//   숫자 = 오른쪽 여백 (선 끝과 겹치지 않게). 까닭: 센서 모드는 플라스크 속 물이 천천히 데워져 증발 − 응축 이 속도의
+//   몇 % ~ 20 % 라, 처음부터 0 기준으로 그리면 두 곡선이 겹쳐 보임. 수증기 입자 수 그래프 (아래) 는 처음부터 그대로.
+//   시뮬레이션 모드 (opt 없음) = 처음부터 누적, 0 기준 (그대로).
+const VAPOR_RATE_RECENT_MIN_SPAN = 0.4;
+function drawVaporRateGraph2D(ctx, world, cfg, W, H, opt) {
+    const evapColor = cfg.rate_color_evap || "#B8860B";   // 진한 노랑 (2026-12-12 — 그림의 노란 입자와 같은 계열, 배경 #f8fafc 대비 3:1 이상)
+    const condColor = cfg.rate_color_cond || "#DB2777";   // 분홍 (그림의 분홍 자리와 같은 계열, 배경 대비 3:1 이상)
+    const evapFill = cfg.evap_mark_color || "#EAB308";    // 띠 — 그림의 노란 입자·분홍 자리와 같은 색 (반투명)
+    const condFill = cfg.cond_mark_color || "#EC4899";
+    const yMinFloor = cfg.rate_y_min ?? 1.0;
     const scaleFactor = cfg.rate_y_auto_scale_factor ?? 1.2;
     const initialX = cfg.rate_graph_initial_x_sec ?? 60;
-
-    // y 자동 스케일 (fixup 14 — 워밍업 동안 EMA null skip)
-    let peak = 0;
-    if (world.evapEMA != null) peak = Math.max(peak, world.evapEMA);
-    if (world.condEMA != null) peak = Math.max(peak, world.condEMA);
-    for (const r of world.rateHistory) {
-        if (r.evap_ema != null) peak = Math.max(peak, r.evap_ema);
-        if (r.cond_ema != null) peak = Math.max(peak, r.cond_ema);
-    }
-    const yMax = Math.max(yMin, peak * scaleFactor);
-
-    // x 자동 스케일 — sliding window 폐기, 시작부터 누적
-    // n 이 initialX 보다 작으면 0 ~ initialX 표시 (빈 영역 포함)
-    // n >= initialX 면 0 ~ n (전체 timeline 압축)
-    const n = world.rateHistory.length;
-    const xMaxSec = Math.max(initialX, n);
+    const recent = (opt && Number.isFinite(opt.recentSec) && opt.recentSec >= 10) ? Math.round(opt.recentSec) : 0;
+    const hist = world.rateHistory || [];
+    const n = hist.length;
+    // 그리는 칸 = [from, n) — 최근 구간이면 마지막 recent 칸
+    const from = recent ? Math.max(0, n - recent) : 0;
 
     // 배경
     ctx.fillStyle = "#f8fafc";
     ctx.fillRect(0, 0, W, H);
 
-    const padL = 8, padR = 8, padT = 22, padB = 14;
+    const padL = 8, padR = recent ? 30 : 8, padT = 22, padB = 14;
     const innerX = padL;
     const innerY = padT;
     const innerW = W - padL - padR;
@@ -1628,10 +1500,12 @@ function drawVaporRateGraph2D(ctx, world, cfg, W, H) {
 
     ctx.fillStyle = "#94a3b8";
     ctx.font = "10px sans-serif";
-    ctx.fillText("rate /s (EMA)", 110, 5);
+    ctx.fillText(recent ? `최근 ${recent % 60 === 0 ? `${recent / 60}분` : `${recent}초`}` : "rate /s (EMA)", 110, 5);
 
-    // 데이터 부족
-    if (!world.rateHistory || world.rateHistory.length < 1) {
+    // 데이터 부족 — 기록 없음 또는 (그리는 구간이) 전부 워밍업 (fixup 14 — evap_ema/cond_ema null)
+    let firstIdx = from;
+    while (firstIdx < n && hist[firstIdx].evap_ema == null) firstIdx++;
+    if (n < 1 || firstIdx >= n) {
         ctx.fillStyle = "#94a3b8";
         ctx.font = "10px sans-serif";
         ctx.textAlign = "right";
@@ -1639,57 +1513,98 @@ function drawVaporRateGraph2D(ctx, world, cfg, W, H) {
         return;
     }
 
-    // 누적 x: index i (= 절대 시간 초) 를 0 ~ xMaxSec 로 매핑
-    const denom = Math.max(1, xMaxSec - 1);
-    const mapX = (i) => innerX + (innerW * i) / denom;
-    const mapY = (rate) => innerY + innerH - (innerH * Math.min(rate, yMax)) / yMax;
-
-    // fixup 14 — 워밍업 tick (evap_ema/cond_ema null) 건너뜀
-    let firstIdx = 0;
-    while (firstIdx < n && world.rateHistory[firstIdx].evap_ema == null) firstIdx++;
-    if (firstIdx >= n) {
-        // 전부 워밍업 — 그래프 데이터 X
-        ctx.fillStyle = "#94a3b8";
-        ctx.font = "10px sans-serif";
-        ctx.textAlign = "right";
-        ctx.fillText("데이터 수집 중...", W - 8, 5);
-        return;
+    // 세로축
+    let lo = 0, hi;
+    if (recent) {
+        let mn = Infinity, mx = -Infinity, sum = 0, cnt = 0;
+        for (let i = firstIdx; i < n; i++) {
+            for (const v of [hist[i].evap_ema, hist[i].cond_ema]) {
+                if (!Number.isFinite(v)) continue;
+                if (v < mn) mn = v;
+                if (v > mx) mx = v;
+                sum += v;
+                cnt++;
+            }
+        }
+        const span = Math.max(0.5, VAPOR_RATE_RECENT_MIN_SPAN * (cnt ? sum / cnt : 0));
+        if (mx - mn < span) {
+            const mid = (mx + mn) / 2;
+            mn = mid - span / 2;
+            mx = mid + span / 2;
+        }
+        const pad = 0.1 * (mx - mn);
+        lo = Math.max(0, mn - pad);
+        hi = mx + pad;
+    } else {
+        // y 자동 스케일 (fixup 14 — 워밍업 동안 EMA null skip)
+        let peak = 0;
+        if (world.evapEMA != null) peak = Math.max(peak, world.evapEMA);
+        if (world.condEMA != null) peak = Math.max(peak, world.condEMA);
+        for (const r of hist) {
+            if (r.evap_ema != null) peak = Math.max(peak, r.evap_ema);
+            if (r.cond_ema != null) peak = Math.max(peak, r.cond_ema);
+        }
+        hi = Math.max(yMinFloor, peak * scaleFactor);
     }
 
-    // 두 곡선 사이 fill
-    ctx.fillStyle = vaporHexToRgba(condColor, 0.16);
-    ctx.beginPath();
-    ctx.moveTo(mapX(firstIdx), mapY(world.rateHistory[firstIdx].evap_ema));
-    for (let i = firstIdx + 1; i < n; i++) {
-        ctx.lineTo(mapX(i), mapY(world.rateHistory[i].evap_ema));
+    // 가로축 — 시뮬레이션: 칸 i (= 절대 시간 초) 를 0 ~ max(initialX, n) 로 (sliding window 폐기, 시작부터 누적 — n 이 initialX
+    //   보다 작으면 빈 영역 포함). 최근 구간: 오른쪽 끝 = 마지막 칸 (지금), 왼쪽 끝 = recent 칸 전
+    const xMaxSec = Math.max(initialX, n);
+    const mapX = recent
+        ? (i) => innerX + (innerW * (i - (n - recent))) / Math.max(1, recent - 1)
+        : (i) => innerX + (innerW * i) / Math.max(1, xMaxSec - 1);
+    const mapY = (rate) => innerY + innerH - (innerH * (Math.min(Math.max(rate, lo), hi) - lo)) / (hi - lo);
+
+    // 두 곡선 사이 띠 — 더 많은 쪽 색 (위 머리말)
+    const quad = (xa, ea, ca, xb, eb, cb) => {
+        ctx.moveTo(xa, mapY(ea));
+        ctx.lineTo(xb, mapY(eb));
+        ctx.lineTo(xb, mapY(cb));
+        ctx.lineTo(xa, mapY(ca));
+        ctx.closePath();
+    };
+    for (const evapSide of [true, false]) {
+        ctx.beginPath();
+        for (let i = firstIdx; i < n - 1; i++) {
+            const a = hist[i], b = hist[i + 1];
+            const da = a.evap_ema - a.cond_ema, db = b.evap_ema - b.cond_ema;
+            const xa = mapX(i), xb = mapX(i + 1);
+            if ((da >= 0) === (db >= 0)) {
+                if ((da >= 0) === evapSide) quad(xa, a.evap_ema, a.cond_ema, xb, b.evap_ema, b.cond_ema);
+            } else {
+                // 엇갈림 — 만나는 점 (두 곡선 값이 같은 곳) 에서 나눔
+                const f = da / (da - db);
+                const xm = xa + (xb - xa) * f;
+                const vm = a.evap_ema + (b.evap_ema - a.evap_ema) * f;
+                if ((da >= 0) === evapSide) quad(xa, a.evap_ema, a.cond_ema, xm, vm, vm);
+                else quad(xm, vm, vm, xb, b.evap_ema, b.cond_ema);
+            }
+        }
+        ctx.fillStyle = vaporHexToRgba(evapSide ? evapFill : condFill, 0.45);
+        ctx.fill();
     }
-    for (let i = n - 1; i >= firstIdx; i--) {
-        ctx.lineTo(mapX(i), mapY(world.rateHistory[i].cond_ema));
-    }
-    ctx.closePath();
-    ctx.fill();
 
     // Evap 곡선
     ctx.strokeStyle = evapColor;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(mapX(firstIdx), mapY(world.rateHistory[firstIdx].evap_ema));
+    ctx.moveTo(mapX(firstIdx), mapY(hist[firstIdx].evap_ema));
     for (let i = firstIdx + 1; i < n; i++) {
-        ctx.lineTo(mapX(i), mapY(world.rateHistory[i].evap_ema));
+        ctx.lineTo(mapX(i), mapY(hist[i].evap_ema));
     }
     ctx.stroke();
 
     // Cond 곡선
     ctx.strokeStyle = condColor;
     ctx.beginPath();
-    ctx.moveTo(mapX(firstIdx), mapY(world.rateHistory[firstIdx].cond_ema));
+    ctx.moveTo(mapX(firstIdx), mapY(hist[firstIdx].cond_ema));
     for (let i = firstIdx + 1; i < n; i++) {
-        ctx.lineTo(mapX(i), mapY(world.rateHistory[i].cond_ema));
+        ctx.lineTo(mapX(i), mapY(hist[i].cond_ema));
     }
     ctx.stroke();
 
-    // 평형 vertical line
-    if (world.equilibriumReached && world.equilibriumIdx != null && world.equilibriumIdx >= 0) {
+    // 평형 vertical line (그리는 구간 안일 때만)
+    if (world.equilibriumReached && world.equilibriumIdx != null && world.equilibriumIdx >= from && world.equilibriumIdx < n) {
         const ex = mapX(world.equilibriumIdx);
         ctx.strokeStyle = "#16a34a";
         ctx.lineWidth = 1;
@@ -1706,31 +1621,33 @@ function drawVaporRateGraph2D(ctx, world, cfg, W, H) {
         ctx.fillText("평형 도달", ex + 4, innerY + 2);
     }
 
-    // y 라벨
+    // y 라벨 — 오른쪽 위 = 최댓값, 오른쪽 아래 = 0 (최근 구간이면 그 구간 아래 끝 값). 시뮬레이션: 0 은 그림 칸 안 바닥선 바로 위
+    //   (2026-12-12: 바닥선 아래에 두면 오른쪽 아래 시간 숫자와 붙어 "270s0" 처럼 읽혔음). 최근 구간: 오른쪽 여백에
     ctx.fillStyle = "#94a3b8";
     ctx.font = "9px sans-serif";
     ctx.textAlign = "right";
     ctx.textBaseline = "top";
-    ctx.fillText(`${yMax.toFixed(1)}`, W - 4, innerY - 1);
-    ctx.textBaseline = "alphabetic";
-    ctx.fillText("0", W - 4, innerY + innerH + 9);
+    ctx.fillText(`${hi.toFixed(1)}`, W - 4, innerY - 1);
+    ctx.textBaseline = "bottom";
+    ctx.fillText(recent ? lo.toFixed(1) : "0", W - 4, innerY + innerH + (recent ? 1 : -1));
 
-    // x 라벨 (시간축, 누적 스케일)
+    // x 라벨 (시간축) — 시뮬레이션: 0s ~ 누적 초, 최근 구간: 'N분 전' ~ '지금'
     ctx.textBaseline = "alphabetic";
     ctx.textAlign = "left";
-    ctx.fillText("0s", innerX, innerY + innerH + 11);
+    ctx.fillText(recent ? (recent % 60 === 0 ? `${recent / 60}분 전` : `${recent}초 전`) : "0s", innerX, innerY + innerH + 11);
     ctx.textAlign = "right";
-    ctx.fillText(`${Math.round(xMaxSec)}s`, innerX + innerW, innerY + innerH + 11);
+    ctx.fillText(recent ? "지금" : `${Math.round(xMaxSec)}s`, innerX + innerW, innerY + innerH + 11);
 }
 
 // 수증기 입자 수 그래프 (2026-12-12) — 증발·응축 속도 그래프 바로 아래 캔버스 (시뮬레이션 #vapor-count-canvas · 센서 #vapor-mbl-count-canvas).
 //   천천히 데울 때 (약 1 °C/분) 증발 − 응축 은 속도의 약 1 % (약 0.1/s, 속도 약 13/s) 로 EMA 차이의 잡음 (약 0.2/s) 보다 작아
 //   두 속도 곡선이 겹쳐 보임 → 차이를 칠하지 않고, 차이가 쌓인 결과 = rateHistory[i].gas_eq (가시 등가 입자 수) 를 그림.
 //   x = 속도 그래프와 같은 시간축 (칸 하나 = 1 s, 0 ~ max(rate_graph_initial_x_sec, n), 같은 좌우 여백) — 위아래로 시각이 맞음.
+//   (센서 모드는 2026-12-12 2차부터 속도 그래프만 최근 2분 — 이 그래프는 처음부터 그대로라 센서 모드에서는 시각이 맞지 않음)
 //   y = 자료 범위 (0 에서 시작하지 않음), 최소 폭 max(20, 평균 × 0.2) — 평형의 잡음 (180 근처 약 ±3) 은 평평하게 보임.
 //   눈금·오른쪽 위 숫자 = 그 입자 수 그대로 (과장 없음). 물리·params 와 무관 (그리기만).
 function drawVaporCountGraph2D(ctx, world, cfg, W, H) {
-    const lineColor = "#0f766e";   // 청록 — 증발(#2563EB)·응축(#EA580C) 곡선과 다른 색
+    const lineColor = "#0f766e";   // 청록 — 증발(노랑)·응축(분홍) 곡선과 다른 색
     const initialX = cfg.rate_graph_initial_x_sec ?? 60;
     const hist = (world && Array.isArray(world.rateHistory)) ? world.rateHistory : [];
     const n = hist.length;
@@ -1796,13 +1713,14 @@ function drawVaporCountGraph2D(ctx, world, cfg, W, H) {
     const denom = Math.max(1, xMaxSec - 1);
     const mapX = (i) => innerX + (innerW * i) / denom;
 
-    // 정수 눈금 2–3 개 (보조선 + 왼쪽 숫자)
+    // 정수 눈금 2–3 개 (보조선 + 왼쪽 숫자). 눈금 사이가 TICK_GAP_PX 보다 좁으면 그 간격은 건너뜀 — 위·아래로 붙는 9px 숫자가
+    // 겹치지 않게 (2026-12-12: 센서 화면 캔버스가 80 px 로 낮아져 600·400 이 겹쳤음). 2개를 못 놓으면 눈금 1개
     const NICE = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000];
-    let step = NICE[NICE.length - 1];
-    for (const s of NICE) {
-        const k = Math.floor(hi / s) - Math.ceil(lo / s) + 1;
-        if (k >= 2 && k <= 3) { step = s; break; }
-    }
+    const TICK_GAP_PX = 20;
+    const ticksOf = (s) => Math.floor(hi / s) - Math.ceil(lo / s) + 1;
+    const roomy = (s) => (innerH * s) / (hi - lo) >= TICK_GAP_PX;
+    let step = NICE.find((s) => ticksOf(s) >= 2 && ticksOf(s) <= 3 && roomy(s)) ||
+        NICE.find((s) => ticksOf(s) >= 1 && roomy(s)) || NICE[NICE.length - 1];
     ctx.font = "9px sans-serif";
     ctx.textAlign = "left";
     ctx.lineWidth = 1;
@@ -1857,7 +1775,7 @@ function mountVaporSketch(world, container) {
         let lastT = performance.now();
         p.setup = () => {
             // 캔버스 픽셀 = CSS 픽셀 (2026-11-28): p5 기본값은 Math.ceil(devicePixelRatio) 라 Windows 화면 배율 125·150 % 에서 2 →
-            // 픽셀 4 배. frame 시간 대부분이 입자 그리기 래스터화 (원 약 1,700 개 + 형광 glow) 라 픽셀 수에 비례해 느려짐
+            // 픽셀 4 배. frame 시간 대부분이 입자 그리기 래스터화 (원 약 1,700 개 + 형광 glow — 2026-12-12 부터 glow 는 사건 순간 mark_flash_sec 만) 라 픽셀 수에 비례해 느려짐
             // (perf-probe CPU 6× 65 °C: DPR 1 → 1.25·1.5 에서 fps·시뮬레이션/벽시계가 떨어짐 — docs/17 §21).
             // 입자 점은 고해상도 선명함이 필요 없음. 그래프 캔버스 (rate·P–T·ln P–1/T) 는 따로 그리므로 이 설정과 무관.
             p.pixelDensity(1);
@@ -1875,7 +1793,6 @@ function mountVaporSketch(world, container) {
             world.drawWalls(p);
             world.drawMolecules(p);
             world.drawCondenseHighlights(p);
-            world.drawFlashes(p);
             // rate 그래프는 우측 카드 별도 canvas (drawVaporRateGraph2D) 로 이동.
         };
     };

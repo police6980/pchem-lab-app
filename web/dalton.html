@@ -7,22 +7,22 @@
     <!-- DSEG7 Classic 폰트는 style.css 의 @font-face 에서 자체 호스팅 (web/assets/fonts/) -->
     <!-- ?v= = 캐시 무효화 (옛 main.js 캐시 + 새 페이지 파일 → 중복 선언으로 빈 화면 방지). 로컬 js·css 모두 같은 값,
          동결·배포 때 네 페이지(boyle·vapor·dalton·particles)를 함께 올림 — tests/page-boot-test.js 가 빠짐·어긋남을 잡음. vendor/ 는 경로에 버전 -->
-    <link rel="stylesheet" href="css/style.css?v=2026-12-12">
+    <link rel="stylesheet" href="css/style.css?v=2026-12-12b">
     <!-- defer 로드, godirect 버전 고정. docx 는 보일 보고서 전용이라 이 페이지에서는 로드하지 않음 -->
     <script src="vendor/p5@1.11.2/lib/p5.min.js" defer></script>
     <script src="vendor/@vernier/godirect@1.8.3/dist/godirect.min.umd.js" defer></script>
-    <script src="js/simulation.js?v=2026-12-12" defer></script>
-    <script src="js/renderer.js?v=2026-12-12" defer></script>
-    <script src="js/protocol.js?v=2026-12-12" defer></script>
-    <script src="js/serial.js?v=2026-12-12" defer></script>
-    <script src="js/vernier.js?v=2026-12-12" defer></script>
-    <script src="js/logger.js?v=2026-12-12" defer></script>
+    <script src="js/simulation.js?v=2026-12-12b" defer></script>
+    <script src="js/renderer.js?v=2026-12-12b" defer></script>
+    <script src="js/protocol.js?v=2026-12-12b" defer></script>
+    <script src="js/serial.js?v=2026-12-12b" defer></script>
+    <script src="js/vernier.js?v=2026-12-12b" defer></script>
+    <script src="js/logger.js?v=2026-12-12b" defer></script>
     <!-- Phase 5.7 트랙 6-c: tutor.js (통합 모듈) 추가 — 옛 main.js createDaltonTutor 를 createTutor(daltonConfig) 로 교체 (지금 dalton-app.js).
          로드 순서 (구조 정리 8단계): … logger.js → tutor.js → ui.js → dalton-app.js → main.js (공통·페이지 디스패처, 맨 마지막) -->
-    <script src="js/tutor.js?v=2026-12-12" defer></script>
-    <script src="js/ui.js?v=2026-12-12" defer></script>
-    <script src="js/dalton-app.js?v=2026-12-12" defer></script>
-    <script src="js/main.js?v=2026-12-12" defer></script>
+    <script src="js/tutor.js?v=2026-12-12b" defer></script>
+    <script src="js/ui.js?v=2026-12-12b" defer></script>
+    <script src="js/dalton-app.js?v=2026-12-12b" defer></script>
+    <script src="js/main.js?v=2026-12-12b" defer></script>
 </head>
 <body data-page="dalton">
     <script>

@@ -56,7 +56,7 @@
     },
 
     "vapor": {
-        "_comment": "2026-11-27 재결정: 물리 보정 + 기준 표 정량 정합 (연구책임자 결정 '기준 표에 맞추고 물리도 고친다'). 기체 = 온도 T 의 2D 맥스웰–볼츠만 분포 (속도 성분 표준편차 σ = gas_mb_sigma_px_per_s × √(T/T_ref), 표면에서는 유출(flux-weighted) 분포로 나옴), 감속·중력·천장 에너지 손실 없이 벽·천장에서 탄성 반사, 온도를 바꾸면 모든 기체 속력 × √(T_new/T_old) (열평형 가정). 응축 = 표면에 닿은 분자가 포획 확률 condensation_sticking_coefficient 로 응축, 나머지는 탄성 반사 (운동 에너지 문턱 폐기). 증발 = 표면 입자당 사건률 r_e(T) ∝ P_sat(T)/√T (Hertz–Knudsen, P_sat = liquids.<액체>.p_vap_table_celsius_to_kpa 보간) → 평형 압력 = 기준 표 값. 압력 = 이상 기체 P = (가시 + ghost) × ghost_gas_visible_ratio × pressure_per_visible_gas_kPa × (T/T_ref) × (H_ref/H). 액체 격자 열진동 (진폭 ∝ √T). ghost 구조·visible ratio 유지 (ghost 도 같은 물리 + 입자당 ghost_collision_rate_per_s 의 확률적 탄성 충돌). 제거한 키 (값 무력화가 아니라 삭제): base_evap_rate_per_particle_per_sec·E_a_normalized (→ 기준 표 + Hertz–Knudsen), E_capture (→ condensation_sticking_coefficient), gas_spawn_KE_min·gas_spawn_KE_max·gas_speed_scale (→ gas_mb_sigma_px_per_s), gas_velocity_damping·gas_gravity·ceiling_KE_retention (→ 인공 힘 없음). 새 키: condensation_sticking_coefficient, gas_mb_sigma_px_per_s, ghost_collision_rate_per_s, liquid_jitter_fraction. 값을 바꾼 키: ghost_gas_visible_ratio 0.7 → 0.05 (화면 입자 수는 pressure_per_visible_gas_kPa 0.034 가 정함 — 25 °C 약 90 개로 fixup 15k 와 같음, 통계 표본만 키움), rate_ema_alpha 0.05 → 0.15, equilibrium_warmup_sec 10 → 20 (이제 사용: 시작·온도 변경 뒤 평형 판정 대기). 유도·근거는 web/js/vapor.js 머리말. (이전 결정 — 2026-11-27 재결정으로 대체: Phase 6.1-b finalization 정공법 회귀 (fixup 8). 사용자 합의: (X) 시뮬 P 정량 정합 시도 폐기 (calibration 폐기), (b) 학생 가시 P 카드 = 측정 모드 활성 후 표시 (mock 비공개), (α) 평형도 = 시뮬 내부 P 변화율 기반 (real 진입 시 P_internal → P_measured 자연 전환), 색 강조 형광 노랑/핑크. 본 프로젝트 핵심 철학 (학생 가시 = 실측, 시뮬 = 미시 가시화) 정합. ghost 패턴 (fixup 7) 유지.)",
+        "_comment": "2026-11-27 재결정: 물리 보정 + 기준 표 정량 정합 (연구책임자 결정 '기준 표에 맞추고 물리도 고친다'). 기체 = 온도 T 의 2D 맥스웰–볼츠만 분포 (속도 성분 표준편차 σ = gas_mb_sigma_px_per_s × √(T/T_ref), 표면에서는 유출(flux-weighted) 분포로 나옴), 감속·중력·천장 에너지 손실 없이 벽·천장에서 탄성 반사, 온도를 바꾸면 모든 기체 속력 × √(T_new/T_old) (열평형 가정). 응축 = 표면에 닿은 분자가 포획 확률 condensation_sticking_coefficient 로 응축, 나머지는 탄성 반사 (운동 에너지 문턱 폐기). 증발 = 표면 입자당 사건률 r_e(T) ∝ P_sat(T)/√T (Hertz–Knudsen, P_sat = liquids.<액체>.p_vap_table_celsius_to_kpa 보간) → 평형 압력 = 기준 표 값. 압력 = 이상 기체 P = (가시 + ghost) × ghost_gas_visible_ratio × pressure_per_visible_gas_kPa × (T/T_ref) × (H_ref/H). 액체 격자 열진동 (진폭 ∝ √T). ghost 구조·visible ratio 유지 (ghost 도 같은 물리 + 입자당 ghost_collision_rate_per_s 의 확률적 탄성 충돌). 제거한 키 (값 무력화가 아니라 삭제): base_evap_rate_per_particle_per_sec·E_a_normalized (→ 기준 표 + Hertz–Knudsen), E_capture (→ condensation_sticking_coefficient), gas_spawn_KE_min·gas_spawn_KE_max·gas_speed_scale (→ gas_mb_sigma_px_per_s), gas_velocity_damping·gas_gravity·ceiling_KE_retention (→ 인공 힘 없음). 새 키: condensation_sticking_coefficient, gas_mb_sigma_px_per_s, ghost_collision_rate_per_s, liquid_jitter_fraction. 값을 바꾼 키: ghost_gas_visible_ratio 0.7 → 0.05 (화면 입자 수는 pressure_per_visible_gas_kPa 0.034 가 정함 — 25 °C 약 90 개로 fixup 15k 와 같음, 통계 표본만 키움), rate_ema_alpha 0.05 → 0.15, equilibrium_warmup_sec 10 → 20 (이제 사용: 시작·온도 변경 뒤 평형 판정 대기). 유도·근거는 web/js/vapor.js 머리말. (이전 결정 — 2026-11-27 재결정으로 대체: Phase 6.1-b finalization 정공법 회귀 (fixup 8). 사용자 합의: (X) 시뮬 P 정량 정합 시도 폐기 (calibration 폐기), (b) 학생 가시 P 카드 = 측정 모드 활성 후 표시 (mock 비공개), (α) 평형도 = 시뮬 내부 P 변화율 기반 (real 진입 시 P_internal → P_measured 자연 전환), 사건 표시 노랑/분홍 (2026-12-12: 화살표·고리 폐기, 번쩍임은 사건 순간 mark_flash_sec 만). 본 프로젝트 핵심 철학 (학생 가시 = 실측, 시뮬 = 미시 가시화) 정합. ghost 패턴 (fixup 7) 유지.)",
         "V_flask_presets_mL": [100, 250, 500],
         "V_flask_default_mL": 250,
         "V_liquid_default_mL": 50,
@@ -72,7 +72,6 @@
         "liquid_opacity": 0.92,
         "surface_jitter_amp_px": 2,
         "liquid_jitter_fraction": 0.5,
-        "surface_opacity": 0.55,
 
         "T_default_celsius": 25.0,
         "T_min_celsius": 25.0,
@@ -85,40 +84,17 @@
         "ghost_gas_visible_ratio": 0.05,
         "ghost_collision_rate_per_s": 1.0,
 
-        "surface_KE_visual_smooth_factor": 0.05,
-        "surface_KE_visual_target_change_sec": 2.0,
-
-        "color_KE_slow": "#1E3A8A",
-        "color_KE_fast": "#DC2626",
-        "color_KE_min_for_HSB": 0.0,
-        "color_KE_max_for_HSB": 5.0,
         "gas_color": "#60a5fa",
 
         "gas_mb_sigma_px_per_s": 110,
 
-        "evap_flash_color": "#2563EB",
-        "cond_flash_color": "#DC2626",
-        "flash_duration_sec": 1.0,
-        "flash_hold_sec": 0.5,
-        "flash_radius_start_px": 18,
-        "flash_radius_end_px": 2,
-        "flash_arrow_length_px": 40,
-        "flash_arrow_thickness_px": 3.5,
         "event_mark_fraction": 0.4,
-
-        "gas_birth_color_fluorescent": "#FCD34D",
-        "gas_birth_fluor_hold_sec": 1.5,
-        "gas_birth_fluor_fade_sec": 0.5,
-        "gas_birth_stroke_px": 4.5,
-        "gas_birth_glow_blur_px": 25,
-
-        "condense_grid_color_fluorescent": "#F472B6",
-        "condense_grid_fluor_hold_sec": 1.5,
-        "condense_grid_fluor_fade_sec": 0.5,
-        "condense_grid_stroke_px": 4.5,
-        "condense_grid_glow_blur_px": 25,
-        "condense_pulse_radius_max_px": 24,
-        "condense_pulse_duration_sec": 1.0,
+        "evap_mark_color": "#EAB308",
+        "cond_mark_color": "#EC4899",
+        "mark_hold_sec": 1.5,
+        "mark_fade_sec": 0.5,
+        "mark_flash_sec": 0.6,
+        "mark_flash_glow_px": 26,
 
         "rate_graph_initial_x_sec": 180,
         "rate_graph_max_time_sec": 1800,
@@ -126,8 +102,8 @@
         "rate_warmup_ticks": 2,
         "rate_ema_prime_avg_ticks": 5,
         "rate_ema_alpha": 0.15,
-        "rate_color_evap": "#2563EB",
-        "rate_color_cond": "#EA580C",
+        "rate_color_evap": "#B8860B",
+        "rate_color_cond": "#DB2777",
         "rate_y_min": 1.0,
         "rate_y_auto_scale_factor": 1.2,
 
@@ -175,6 +151,6 @@
         },
 
         "water_mol_per_mL": 0.05551,
-        "_units_note": "단위·식 (2026-11-27 재결정): 좌표 px (캔버스 800×480, 여백 12), 시간 s, T(K) = °C + 273.15, T_ref = reference_T_celsius. σ(T) = gas_mb_sigma_px_per_s × √(T/T_ref) px/s, 평균 속력 v̄ = σ√(π/2) (25 °C 약 138 px/s, 65 °C 약 147 px/s). H = 액체 표면 판정선(액체 윗면 − 5 px) − 천장(박스 위 + 4 px), H_ref = 기본 부피(V_flask_default_mL·V_liquid_default_mL) 의 H. 한 분자가 표면을 치는 빈도 f = v̄/(π·H). 평형 N = r_e·N_s/(s·f), N_s = 가시 표면 + ghost_surface_count, s = condensation_sticking_coefficient. 압력 P = N·ρ·k·(T/T_ref)·(H_ref/H) kPa (N = 가시 + ghost, ρ = ghost_gas_visible_ratio, k = pressure_per_visible_gas_kPa = 기준 온도·기본 부피에서 가시 1 입자 등가 압력). r_e(T) = P_sat(T)·s·v̄/(π·N_s·ρ·k·(T/T_ref)·H_ref) 로 두면 P_eq = P_sat(T) — H 가 지워져 액체·플라스크 부피와 무관 (세기 성질). 평형 시간 상수 τ = π·H/(s·v̄) (기본 부피 25 °C 약 9.5 s, 기체 영역이 클수록 김). 가시 입자 수 ≈ P_sat/(k·T/T_ref)·(H/H_ref): 25 °C 약 90, 65 °C 약 570 (가시 입자끼리 충돌로 이상값보다 10–15 % 적음). 포획 확률 s 는 평형 압력에 영향 없음 (r_e 에 상쇄) — 도달 시간만 바꿈. ghost_collision_rate_per_s = ghost 속도 분포를 섞는 확률적 탄성 충돌 빈도 (너무 크면 frame 분할 오차로 압력이 커짐, 1/s 면 0.5 % 미만). 평형 감지 = 응축/증발 EMA 비율 (rate_ema_alpha) 이 진입 band [equilibrium_ratio_min, max] 에 equilibrium_hold_sec 유지 (5-state), 단 시작·온도 변경 뒤 equilibrium_warmup_sec 동안은 판정 대기 → 시작 약 40 s, 10 °C 올림 약 30–35 s. liquids.water.p_vap_table_celsius_to_kpa = 기준 표 (값 변경 없음, 0–70 °C). 시뮬 구동은 표 밖을 끝 구간 Clausius–Clapeyron 외삽 (70 → 100 °C 약 102.5 kPa), 화면·튜터 이론값은 표 밖 null. (이전 메모 — 2026-11-27 재결정으로 대체: 정공법 회귀: 시뮬 P 정량 정합 시도 폐기 (calibration 폐기). evap_rate(T) = base × exp(E_a × (1 - T_ref/T)) — 단순 Boltzmann factor 만. 학생 가시 P 카드 = 'mock 모드 비공개'. 평형 감지 = 시뮬 내부 P 변화율 (real 진입 시 P_internal → P_measured 자연 전환). P_internal = (visible_gas + ghost_gas) × 0.1 × pressure_per_visible_gas (잡음 흡수 위해 ghost 결합 통계 유지). P_internal_EMA 매 frame (alpha=0.05). 매 1초 |P_now - P_prev| / P_now < equilibrium_change_threshold (=0.02 = 2%/s) 가 equilibrium_hold_sec (=5초) 지속 + warmup (=10초) 후 + P_now > 0.1 → 평형 도달. 평형도 % = (1 - relChange / threshold) × 100. 색 강조 형광: 막 등장 가시 가스 = 노랑 #FCD34D 1.5초 hold + 0.5초 fade (stroke 4.5 px + glow blur 25). 막 응결 격자 = 핑크 #F472B6 1.5초 hold + 0.5초 fade + 외곽 펄스 (반경 r+1 → 24 px, 1초). flash 18→2 px / 1.0 s / 화살표 40 px × 3.5 px (그대로). 캔버스 800×480 고정. ghost 패턴 (fixup 7) 유지 — 통계 안정성. liquids.water.p_vap_table 은 real 모드 진입 후 비교용 (mock 비공개).)"
+        "_units_note": "단위·식 (2026-11-27 재결정): 좌표 px (캔버스 800×480, 여백 12), 시간 s, T(K) = °C + 273.15, T_ref = reference_T_celsius. σ(T) = gas_mb_sigma_px_per_s × √(T/T_ref) px/s, 평균 속력 v̄ = σ√(π/2) (25 °C 약 138 px/s, 65 °C 약 147 px/s). H = 액체 표면 판정선(액체 윗면 − 5 px) − 천장(박스 위 + 4 px), H_ref = 기본 부피(V_flask_default_mL·V_liquid_default_mL) 의 H. 한 분자가 표면을 치는 빈도 f = v̄/(π·H). 평형 N = r_e·N_s/(s·f), N_s = 가시 표면 + ghost_surface_count, s = condensation_sticking_coefficient. 압력 P = N·ρ·k·(T/T_ref)·(H_ref/H) kPa (N = 가시 + ghost, ρ = ghost_gas_visible_ratio, k = pressure_per_visible_gas_kPa = 기준 온도·기본 부피에서 가시 1 입자 등가 압력). r_e(T) = P_sat(T)·s·v̄/(π·N_s·ρ·k·(T/T_ref)·H_ref) 로 두면 P_eq = P_sat(T) — H 가 지워져 액체·플라스크 부피와 무관 (세기 성질). 평형 시간 상수 τ = π·H/(s·v̄) (기본 부피 25 °C 약 9.5 s, 기체 영역이 클수록 김). 가시 입자 수 ≈ P_sat/(k·T/T_ref)·(H/H_ref): 25 °C 약 90, 65 °C 약 570 (가시 입자끼리 충돌로 이상값보다 10–15 % 적음). 포획 확률 s 는 평형 압력에 영향 없음 (r_e 에 상쇄) — 도달 시간만 바꿈. ghost_collision_rate_per_s = ghost 속도 분포를 섞는 확률적 탄성 충돌 빈도 (너무 크면 frame 분할 오차로 압력이 커짐, 1/s 면 0.5 % 미만). 평형 감지 = 응축/증발 EMA 비율 (rate_ema_alpha) 이 진입 band [equilibrium_ratio_min, max] 에 equilibrium_hold_sec 유지 (5-state), 단 시작·온도 변경 뒤 equilibrium_warmup_sec 동안은 판정 대기 → 시작 약 40 s, 10 °C 올림 약 30–35 s. liquids.water.p_vap_table_celsius_to_kpa = 기준 표 (값 변경 없음, 0–70 °C). 시뮬 구동은 표 밖을 끝 구간 Clausius–Clapeyron 외삽 (70 → 100 °C 약 102.5 kPa), 화면·튜터 이론값은 표 밖 null. (이전 메모 — 2026-11-27 재결정으로 대체: 정공법 회귀: 시뮬 P 정량 정합 시도 폐기 (calibration 폐기). evap_rate(T) = base × exp(E_a × (1 - T_ref/T)) — 단순 Boltzmann factor 만. 학생 가시 P 카드 = 'mock 모드 비공개'. 평형 감지 = 시뮬 내부 P 변화율 (real 진입 시 P_internal → P_measured 자연 전환). P_internal = (visible_gas + ghost_gas) × 0.1 × pressure_per_visible_gas (잡음 흡수 위해 ghost 결합 통계 유지). P_internal_EMA 매 frame (alpha=0.05). 매 1초 |P_now - P_prev| / P_now < equilibrium_change_threshold (=0.02 = 2%/s) 가 equilibrium_hold_sec (=5초) 지속 + warmup (=10초) 후 + P_now > 0.1 → 평형 도달. 평형도 % = (1 - relChange / threshold) × 100. 사건 표시 (2026-12-12 단순화): 막 증발한 가시 기체 = 노랑 evap_mark_color (조금 크게), 막 응축한 표면 자리 = 분홍 cond_mark_color — 둘 다 사건 순간 mark_flash_sec 0.6 s 동안 번쩍 (빛 번짐 mark_flash_glow_px → 0, 점이 잠깐 크고 밝음) 뒤 평범한 점으로 mark_hold_sec 1.5 s 까지 + mark_fade_sec 0.5 s 사라짐, 테두리·고리·화살표 없음, 표면 입자는 액체와 같은 색. 표시는 가시 사건의 event_mark_fraction 만. 증발·응축 속도 그래프 선 = rate_color_evap·rate_color_cond (표시와 같은 색 계열). 캔버스 800×480 고정. ghost 패턴 (fixup 7) 유지 — 통계 안정성. liquids.water.p_vap_table 은 real 모드 진입 후 비교용 (mock 비공개).)"
     }
 }

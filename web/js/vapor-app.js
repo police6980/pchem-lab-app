@@ -8,6 +8,8 @@
 //     function vaporLnPFit · vaporLnPEstimate · vaporLnPFormatT · vaporLnPEstimateText
 //   + function vaporGraphCanvas(canvas) — 2D 그래프 캔버스(P–T·ln P–1/T·증발/응축 속도)를 화면 밀도(DPR)에 맞춤 (2026-11-28,
 //     아래 절 — 부를 때만 window·캔버스를 읽음)
+//   + const VAPOR_SENSOR_VISIBLE_SCALE · VAPOR_SENSOR_STICKING_SCALE · VAPOR_SENSOR_RATE_EMA_ALPHA · function vaporSensorWorldConfig(cfg)
+//     — 센서 모드 입자 그림 설정 (2026-12-12, 수증기 점 절반 · 2차 응축 늦춤 — 순수 함수, tests/vapor-sim-test.js 가 이 파일을 vm 으로 읽어 씀)
 //   + window.PchemVaporSensor = { getContext } — initVaporApp 안에서 만듦 (2026-12-11 2단계). 센서 패널 맥락을 읽기만 하는 창구
 //     (AI 튜터에 넘기는 것과 같은 객체 — 브라우저 시험 tools/e2e-smoke 가 읽음, 계약 tools/e2e-smoke/contracts.json globals)
 // 기댐 (모두 initVaporApp 실행 때 읽음 — 최상위 실행문 없음):
@@ -159,6 +161,39 @@ function vaporGraphCanvas(canvas) {
 }
 
 // ─────────────────────────────────────────────────────────────────────
+// 센서 모드 입자 그림 설정 (2026-12-12, 연구책임자 '화살표 빼고 수증기 점 절반도' — vapor.js 맨 위) — 순수 함수
+//   센서 그림의 수증기 점 = 시뮬레이션 모드의 VAPOR_SENSOR_VISIBLE_SCALE 배 (절반). k (pressure_per_visible_gas_kPa, 가시 1 입자가
+//   내는 압력) 를 1/scale 배로 넘기면 증발 사건률이 그만큼 맞춰져 (VaporWorld._computeEvapRate — r_e ∝ 1/k) 같은 온도에서 가시 입자·
+//   노란·분홍 표시·증발/응축 속도 숫자가 모두 scale 배, 압력은 그대로 기준 표. 받은 cfg 는 바꾸지 않음 (시뮬레이션 모드가 같은 cfg 를 씀).
+// 응축 늦춤 (2026-12-12 2차, 연구책임자 '불평형일 때 증발과 응축 속도 차이가 많이 나 보이게' — ② 안):
+//   포획 확률 s (condensation_sticking_coefficient) × VAPOR_SENSOR_STICKING_SCALE (0.4). s 는 평형 압력·입자 수에 영향 없음
+//   (r_e ∝ s 로 상쇄 — vapor.js _computeEvapRate) — 평형까지의 시간 상수 τ = π·H/(s·v̄) 만 1/0.4 = 2.5 배 (250 mL · 물 10 mL,
+//   25 °C 약 11 s → 약 28 s). 실제 플라스크에서 수증기 분압이 따라오는 시간 상수의 추정 τ_v 30 s (tools/vapor-twin, 추정 —
+//   실측 아님) 와 비슷해짐. 플라스크 속 물이 천천히 데워지는 동안 증발 − 응축 ≈ τ × (평형 입자 수가 느는 비율) 이라
+//   데우는 중 증발이 응축보다 더 앞섬 (물 시간 상수 90 s (추정) 의 가상 수조로 돌려 본 값: 40 °C 수조에 넣고 약 80 s 에 증발/응축 약 1.1 → 약 1.3 배).
+//   사건이 0.4 배로 줄므로 표시 비율 event_mark_fraction 을 1/0.4 배 (최대 1) — 노란·분홍 표시 수는 늦추기 전과 같음.
+//   사건이 줄어 속도 숫자가 흔들리므로 속도 EMA 를 VAPOR_SENSOR_RATE_EMA_ALPHA (0.08, 시뮬레이션 0.15) 로 — 센서 모드에는
+//   평형 판정·배지가 없어 판정 시간과 무관. 시뮬레이션 모드 (평형 감지 시간) 는 그대로.
+// ─────────────────────────────────────────────────────────────────────
+const VAPOR_SENSOR_VISIBLE_SCALE = 0.5;
+const VAPOR_SENSOR_STICKING_SCALE = 0.4;
+const VAPOR_SENSOR_RATE_EMA_ALPHA = 0.08;
+function vaporSensorWorldConfig(cfg, scale = VAPOR_SENSOR_VISIBLE_SCALE, stickingScale = VAPOR_SENSOR_STICKING_SCALE) {
+    const k = Number.isFinite(cfg?.pressure_per_visible_gas_kPa) ? cfg.pressure_per_visible_gas_kPa : 0.034;
+    const sc = (Number.isFinite(scale) && scale > 0) ? scale : 1;
+    const s = Number.isFinite(cfg?.condensation_sticking_coefficient) ? cfg.condensation_sticking_coefficient : 0.85;
+    const ss = (Number.isFinite(stickingScale) && stickingScale > 0) ? stickingScale : 1;
+    const q = Number.isFinite(cfg?.event_mark_fraction) ? cfg.event_mark_fraction : 1;
+    return {
+        ...cfg,
+        pressure_per_visible_gas_kPa: k / sc,
+        condensation_sticking_coefficient: s * ss,
+        event_mark_fraction: Math.min(1, q / ss),
+        rate_ema_alpha: VAPOR_SENSOR_RATE_EMA_ALPHA,
+    };
+}
+
+// ─────────────────────────────────────────────────────────────────────
 // Phase 6.1-a — Vapor pressure track (skeleton)
 //
 // vapor.html (data-page="vapor") 진입 시 호출. 시뮬 본체 + AI 튜터 통합.
@@ -279,7 +314,8 @@ function initVaporApp(params) {
     //     t(시뮬: [실험 시작]부터 [⊕ 평형 확정]을 누를 때까지 시뮬레이션이 돈 s — 화면 '확정 시각', 숨긴 탭 등 멈춘 시간 제외 2026-11-28), Ptheor(기준 표),
     //     recordedAt(ms), sim: {vFlask, vLiquid}|null,
     //     sensor: {P_total_kPa, P_air_kPa, stable, drift_kPa, T0_celsius, P0_kPa, PvapT0_kPa, baselineStable, transport,
-    //              T_flask_celsius(센서 압력으로 계산한 플라스크 속 온도), T_source("sensor" 온도 센서 | "manual" 온도계) — 2026-12-11}|null }
+    //              T_flask_celsius(센서 압력으로 계산한 플라스크 속 온도), T_source("sensor" 온도 센서 — 2026-12-11. 2026-12-12 2차부터
+    //              늘 "sensor": 온도계 모드 없앰. 측정점은 페이지에만 있어 "manual" 은 더 생기지 않음 — CSV 의 '온도계' 값은 형식 호환으로만 남김)}|null }
     const measurementPoints = [];
     let measureCounter = 0;
     let exportedRevision = 0;       // 마지막 CSV 저장 시점의 측정점 변경 번호 (저장 안 한 측정점 경고용)
@@ -352,12 +388,13 @@ function initVaporApp(params) {
     // ── 측정 모드 (🖥 시뮬레이션 / 📡 Vernier 센서) ──
     // 모드 전환 = 화면 전환. 센서 연결·기준(T₀·P₀)은 시뮬레이션 화면에 갔다 와도 유지 (해제는 센서 패널의 [연결 해제]).
     // Vernier 센서 모드 (2026-12-11 개편): 실험 설정 줄·시뮬레이션 + 카드 줄을 숨기고 센서 패널 하나만 —
-    //   패널 왼쪽의 입자 그림(sensorWorld — 250 mL 플라스크 · 물 10 mL 로 그림. 실제 플라스크 크기와는 무관)이 '센서 압력으로 계산한 플라스크 속 온도'를
-    //   따라 저절로 돎 ([실험 시작] 없음). 시뮬레이션 모드의 시뮬레이션(world)과는 따로 — 서로의 온도를 바꾸지 않음.
+    //   패널 왼쪽의 입자 그림(sensorWorld — 250 mL 플라스크 · 물 10 mL 로 그림. 실제 플라스크 크기와는 무관)이 온도 센서가 잰
+    //   플라스크 속 물 온도를 따라 저절로 돎 ([실험 시작] 없음). 시뮬레이션 모드의 시뮬레이션(world)과는 따로 — 서로의 온도를 바꾸지 않음.
+    //   2026-12-12 2차: 기체 압력 센서와 온도 센서 둘 다 필요 (온도계 모드 없앰)
     const MODE_HELP = {
         mock: "시뮬레이션: 온도를 입력하고 [실험 시작]을 누르세요.",
-        vernier: "Vernier 센서: 기체 압력 센서(GDX-GP)로 실제 플라스크의 압력을 잽니다 (컴퓨터의 크롬·엣지). " +
-                 "아래 '지금 할 일'을 따라가세요.",
+        vernier: "Vernier 센서: 기체 압력 센서(GDX-GP)로 플라스크 속 압력을, 온도 센서(GDX-TMP)로 플라스크 속 물 온도를 잽니다 " +
+                 "(두 센서 모두 필요 · 컴퓨터의 크롬·엣지). 아래 '지금 할 일'을 따라가세요.",
     };
 
     // T+P 카드 압력 칸 이름 — '평형'은 [⊕ 평형 확정] 뒤(배지 '평형 확정 ★')에만 붙임.
@@ -392,7 +429,7 @@ function initVaporApp(params) {
 
     // ── 센서 모드 입자 그림 (2026-12-11) — 250 mL 플라스크 · 물 10 mL 로 그림 (실제 플라스크 크기를 주장하지 않음 —
     //    증기 압력은 크기와 무관). vapor-mbl.js 가 250 ms 마다 넘기는
-    //    display.simT_celsius (① 기준 뒤 = 센서 압력으로 계산한 플라스크 속 온도, 전 = 수조 온도)를 2 Hz 이하로 따라감
+    //    display.simT_celsius (온도 센서가 잰 플라스크 속 물 온도 — 값이 끊기면 마지막 값)를 2 Hz 이하로 따라감
     //    (VaporWorld.followTemperature — 평형 판정·속도 버퍼를 지우지 않음). 처음 온도가 들어올 때 만들고 저절로 돎.
     //    입자 = 수증기만 (공기는 센서 패널의 압력 막대 '공기 몫'). 이 시뮬레이션의 압력 값은 화면에 내지 않음 (측정값만).
     const SENSOR_SIM_FLASK_ML = 250;
@@ -400,6 +437,7 @@ function initVaporApp(params) {
     const SENSOR_SIM_LIQUID = "water";
     const SENSOR_SIM_FOLLOW_MS = 500;
     const SENSOR_SIM_RATE_MS = 500;
+    const SENSOR_RATE_RECENT_SEC = 120;   // 증발·응축 속도 그래프 = 최근 2분 (2026-12-12 2차)
     let sensorWorld = null;
     let sensorP5 = null;
     let sensorFollowAt = -Infinity;
@@ -420,7 +458,8 @@ function initVaporApp(params) {
         const Tc = Math.min(T_MAX_INPUT, Math.max(T_MIN_INPUT, T));
         const now = performance.now();
         if (!sensorWorld) {
-            sensorWorld = new VaporWorld(cfg, SENSOR_SIM_FLASK_ML, SENSOR_SIM_LIQUID_ML, SENSOR_SIM_LIQUID);
+            // 수증기 점 = 시뮬레이션 모드의 절반 (2026-12-12, vaporSensorWorldConfig — 위 절)
+            sensorWorld = new VaporWorld(vaporSensorWorldConfig(cfg), SENSOR_SIM_FLASK_ML, SENSOR_SIM_LIQUID_ML, SENSOR_SIM_LIQUID);
             sensorWorld.setTemperature(Tc);
             if (mblPlaceholderEl) mblPlaceholderEl.style.display = "none";
             sensorP5 = mountVaporSketch(sensorWorld, dom.mblCanvasCt);
@@ -443,7 +482,9 @@ function initVaporApp(params) {
         dom.mblCond.textContent = (sensorWorld.condEMA == null) ? "—" : sensorWorld.condEMA.toFixed(2);
         if (typeof drawVaporRateGraph2D === "function" && typeof vaporMblFitCanvas === "function") {
             const fit = vaporMblFitCanvas(dom.mblRateCanvas);   // 그리기 좌표 = CSS 픽셀 (캔버스 폭 = 패널 폭)
-            if (fit) drawVaporRateGraph2D(fit.ctx, sensorWorld, cfg, fit.W, fit.H);   // 범례 = 증발·응축 (시뮬레이션 모드와 같은 말)
+            // 범례 = 증발·응축 (시뮬레이션 모드와 같은 말). 최근 2분만, 세로축 = 그 구간 범위 (2026-12-12 2차 — 천천히 데울 때의
+            // 작은 차이가 0 기준 긴 그래프에서는 겹쳐 보임, drawVaporRateGraph2D 머리말)
+            if (fit) drawVaporRateGraph2D(fit.ctx, sensorWorld, cfg, fit.W, fit.H, { recentSec: SENSOR_RATE_RECENT_SEC });
         }
         if (typeof drawVaporCountGraph2D === "function" && typeof vaporMblFitCanvas === "function") {   // 수증기 입자 수 (2026-12-12)
             const fitN = vaporMblFitCanvas(dom.mblCountCanvas);
@@ -639,7 +680,7 @@ function initVaporApp(params) {
             "기준_T0_C", "기준_P0_kPa", "기준표_증기압력_T0_kPa", "센서_연결방식",
             "기준_압력일정",   // 18열 (2026-11-27 추가): 그 행을 보정한 기준(T₀·P₀)을 압력이 일정할 때 기록했는지
             "센서_플라스크추정온도_C",   // 19열 (2026-12-11): 기록할 때 센서 압력으로 계산한 플라스크 속 온도 (계산 못 하면 빈 칸)
-            "센서_온도출처",             // 20열 (2026-12-11): 온도_C(수조 온도)를 어디서 얻었나 — 온도 센서 | 온도계
+            "센서_온도출처",             // 20열 (2026-12-11): 온도_C(물 온도)를 어디서 얻었나 — 온도 센서 (2026-12-12 2차부터 늘. '온도계'는 그 전 측정점)
         ];
         const rows = measurementPoints.map((pt) => {
             const s = pt.sensor;

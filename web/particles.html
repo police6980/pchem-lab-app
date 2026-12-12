@@ -6,22 +6,22 @@
     <title>CAST — 입자운동론 탐구</title>
     <!-- ?v= = 캐시 무효화 (옛 main.js 캐시 + 새 페이지 파일 → 중복 선언으로 빈 화면 방지). 로컬 js·css 모두 같은 값,
          동결·배포 때 네 페이지(boyle·vapor·dalton·particles)를 함께 올림 — tests/page-boot-test.js 가 빠짐·어긋남을 잡음. vendor/ 는 경로에 버전 -->
-    <link rel="stylesheet" href="css/style.css?v=2026-12-12">
+    <link rel="stylesheet" href="css/style.css?v=2026-12-12b">
     <!-- docx 는 보일 보고서 전용 — 이 페이지에서는 미사용이라 로드하지 않음 -->
     <script src="vendor/p5@1.11.2/lib/p5.min.js" defer></script>
-    <script src="js/simulation.js?v=2026-12-12" defer></script>
-    <script src="js/renderer.js?v=2026-12-12" defer></script>
-    <script src="js/protocol.js?v=2026-12-12" defer></script>
-    <script src="js/serial.js?v=2026-12-12" defer></script>
-    <script src="js/logger.js?v=2026-12-12" defer></script>
+    <script src="js/simulation.js?v=2026-12-12b" defer></script>
+    <script src="js/renderer.js?v=2026-12-12b" defer></script>
+    <script src="js/protocol.js?v=2026-12-12b" defer></script>
+    <script src="js/serial.js?v=2026-12-12b" defer></script>
+    <script src="js/logger.js?v=2026-12-12b" defer></script>
     <!-- ai-tutor.js 미사용 — createAdvAiTutor (지금 particles-ui.js, 구조 정리 8단계 전 ui.js) 가 자체 처리. ai-tutor.js 의 .ai-sidebar 셀렉터가 입자운동 탭까지 영향 → 비활성 버그 (Phase 5.4) 회피 -->
     <!-- Phase 5.7 트랙 6-b: tutor.js (통합 모듈) 추가.
          로드 순서 (구조 정리 8단계): … logger.js → tutor.js → ui.js → particles-ui.js → particles-app.js → main.js (공통·페이지 디스패처, 맨 마지막) -->
-    <script src="js/tutor.js?v=2026-12-12" defer></script>
-    <script src="js/ui.js?v=2026-12-12" defer></script>
-    <script src="js/particles-ui.js?v=2026-12-12" defer></script>
-    <script src="js/particles-app.js?v=2026-12-12" defer></script>
-    <script src="js/main.js?v=2026-12-12" defer></script>
+    <script src="js/tutor.js?v=2026-12-12b" defer></script>
+    <script src="js/ui.js?v=2026-12-12b" defer></script>
+    <script src="js/particles-ui.js?v=2026-12-12b" defer></script>
+    <script src="js/particles-app.js?v=2026-12-12b" defer></script>
+    <script src="js/main.js?v=2026-12-12b" defer></script>
 </head>
 <body data-page="particles">
     <script>

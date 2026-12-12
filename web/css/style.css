@@ -3778,6 +3778,29 @@ body[data-page="vapor"] #vapor-rate-canvas {
     border-radius: 3px;
     margin-bottom: 8px;
 }
+/* 수증기 입자 수 그래프 (2026-12-12, drawVaporCountGraph2D) — 속도 그래프 바로 아래, 같은 시간축.
+   시뮬레이션 모드 #vapor-count-canvas (논리 256×110) · 센서 모드 .vapor-mbl-count-canvas (속도 그래프 class + 낮은 높이 —
+   두 class 로 써서 뒤쪽 .vapor-mbl-rate-canvas 높이보다 앞섬) · 캡션 (시뮬레이션 = .vapor-card-note, 센서 = 압력 막대 범례와 같은 모양) */
+body[data-page="vapor"] #vapor-count-canvas {
+    display: block;
+    width: 100%;
+    height: 110px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 3px;
+}
+body[data-page="vapor"] .vapor-count-note {
+    margin: 2px 0 8px 0;
+}
+body[data-page="vapor"] .vapor-mbl-rate-canvas.vapor-mbl-count-canvas {
+    height: 100px;
+}
+body[data-page="vapor"] .vapor-mbl-count-note {
+    margin: 0;
+    font-size: 11px;
+    color: #475569;
+    word-break: keep-all;
+}
 /* fixup 15q — rate 카드 안 평형 배지 + [확정] 버튼 row (그래프 직속 아래, readouts 위)
    fixup 15r — readouts 아래로 이동 + spacing 균형 (위 16 / 아래 12, gap 12, 시각 자연 분리).
    학습 흐름: rate 그래프 두 선 만남 인지 → readouts 정량 확인 → 배지 색 변화 → [확정] 클릭 → 측정점 자동 추가 */

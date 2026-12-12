@@ -75,8 +75,12 @@ const VAPOR_MBL_BASELINE_SETTLE_KPA_PER_MIN = 0.05;
 const VAPOR_MBL_NO_RISE_MIN_DT_C   = 10;
 const VAPOR_MBL_NO_RISE_FRACTION   = 0.3;
 const VAPOR_MBL_NO_RISE_SAME_KPA   = 0.5; // 진단 문구용 (판정에는 안 씀) — 기준과 이보다 덜 다르면 '아직 기준과 같습니다'
-const VAPOR_MBL_FIRST_BATH_C       = 40;  // 안내 문구의 첫 수조 (25–30 °C 는 공기 팽창에 가려짐 — vapor.html 온도 도움말과 같음)
-const VAPOR_MBL_BATH_STEP_C        = 10;  // 안내 문구의 수조 간격 (40·50·60 °C)
+// 2026-12-12 실측 뒤 개편 — 정해 둔 수조 온도(40·50·60 °C)를 없앰 (물이 식어 그 온도를 맞추기 어려움). 모두 잠정값 — 실측으로 조정.
+const VAPOR_MBL_WARM_HINT_C        = 40;  // 첫 측정 안내의 권장 온도 '40 °C 이상 권장' (목표 온도가 아님 — 25–30 °C 는 공기 팽창에 가려짐)
+const VAPOR_MBL_NEXT_GAP_HINT_C    = 5;   // 다음 측정 안내 '앞 측정점보다 5 °C 이상 높게 권장'
+const VAPOR_MBL_POINT_STEPS        = 3;   // 단계 막대의 측정 칸 수 (ln P–1/T 에는 측정점 3개 이상 권장 — 더 기록해도 됨)
+// 온도 센서 = 플라스크 속 물에 잠긴 온도 센서 (2026-12-12). 물 온도의 1분 변화가 이보다 작으면 '물 온도가 더 오르지 않음'
+const VAPOR_MBL_WATER_RISE_C_PER_MIN = 0.2;
 
 // 2026-12-11 센서 모드 개편 — 플라스크 속 온도·'다 데워짐'·온도 센서(선택)·단계 막대·압력 그래프.
 // 아래 문턱은 모두 잠정값 — 실측으로 조정. 안내·강조·확인 창 이유에만 쓰며 기록값·CSV 의 '압력 일정' 판정은 바꾸지 않는다.
@@ -88,7 +92,6 @@ const VAPOR_MBL_BATH_DRIFT_C_PER_MIN = 0.3;  // 이보다 빠르면 '수조 온�
 const VAPOR_MBL_MOVED_KPA_PER_MIN    = 0.3;  // 온도계 모드 — [적용] 없이 1분에 0.3 kPa 넘게 수조 온도에서 멀어지면 '수조를 옮겼다면 …'
 const VAPOR_MBL_MOVED_PAST_C        = 0.2;  // 그 수조에서 '다 데워짐'에 닿은 뒤에는 플라스크 속 온도가 수조를 0.2 °C 넘게 지나야 '옮김' (닿은 직후 1분 변화에 남은 오름은 아님)
 const VAPOR_MBL_TEMP_BUFFER_SEC      = 120;  // 온도 센서 표본 기록 (평균·기울기용)
-const VAPOR_MBL_STEP_BAND_C          = 5;    // 단계 막대 — 40·50·60 °C 에서 5 °C 안의 측정점이면 그 단계 완료
 const VAPOR_MBL_GRAPH_SEC            = 600;  // 압력–시간 그래프 = 최근 10분 (1 s 평균)
 
 // 2026-12-11 2단계 — 압력 정점 규칙·기록 순간의 온도.
@@ -270,18 +273,12 @@ function vaporMblRoundRise(v) {
     return Math.abs(v) >= 10 ? (v < 0 ? "−" : "+") + Math.round(Math.abs(v)) : vaporMblSigned(v, 1);
 }
 
-// 센서 압력 옆 (기준 뒤): '기준보다 +0.1 kPa (45 °C면 약 +17 kPa 올라야 정상)' — 담그지 않음·새는 곳·닫힌 밸브가 한눈에 보이게 (2026-12-11).
-// 적용 온도가 T₀ 와 1 °C 이상 다를 때만 기대 상승을 붙임. 기준이나 센서 값이 없으면 ""
-function vaporMblRiseText(baseline, T_celsius, P_total_kPa, Pref_kPa) {
+// 센서 압력 옆 (기준 뒤): '기준보다 +0.1 kPa' — 그 온도에서 올라야 할 양은 화면에 쓰지 않음 (2026-12-12: 화면은 잰 값만 —
+// 이론과의 비교는 AI 튜터에게 물어보게. 기대 상승은 vaporMblExpectedRise 로 그대로 계산할 수 있음).
+// T_celsius·Pref_kPa 는 예전 호출과 맞추려고 받기만 함. 기준이나 센서 값이 없으면 ""
+function vaporMblRiseText(baseline, T_celsius, P_total_kPa) {
     if (!baseline || !Number.isFinite(P_total_kPa)) return "";
-    let text = `기준보다 ${vaporMblSigned(P_total_kPa - baseline.P0_kPa, 1)} kPa`;
-    if (Number.isFinite(T_celsius) && Math.abs(T_celsius - baseline.T0_celsius) >= VAPOR_MBL_SAME_T_TOL) {
-        const exp = vaporMblExpectedRise(baseline, T_celsius, Pref_kPa);
-        text += exp >= 0
-            ? ` (${T_celsius} °C면 약 ${vaporMblRoundRise(exp)} kPa 올라야 정상)`
-            : ` (${T_celsius} °C면 약 ${vaporMblRoundRise(-exp).slice(1)} kPa 내려가야 정상)`;
-    }
-    return text;
+    return `기준보다 ${vaporMblSigned(P_total_kPa - baseline.P0_kPa, 1)} kPa`;
 }
 
 // '압력이 거의 오르지 않음' 진단 — 보정식이 맞다면 전체 압력이 기대 상승(vaporMblExpectedRise)만큼 올라야 함.
@@ -408,14 +405,6 @@ function vaporMblStabilityChip({ connected, live, st, slow = null }) {
         default:
             return { state: "wait", text: `압력 확인 중… 약 ${st ? st.remainingSec : 0}초` };
     }
-}
-
-// 안내 문구의 다음 수조 온도 — 첫 수조 40 °C, 그 뒤 10 °C 씩 (지금보다 5 °C 이상 높게). 수조 최고 60 °C 를 넘으면 null
-function vaporMblNextBath(T_celsius) {
-    if (!Number.isFinite(T_celsius)) return VAPOR_MBL_FIRST_BATH_C;
-    const step = VAPOR_MBL_BATH_STEP_C;
-    const next = Math.max(VAPOR_MBL_FIRST_BATH_C, Math.ceil((T_celsius + step / 2) / step) * step);
-    return next <= VAPOR_MBL_BATH_MAX_C ? next : null;
 }
 
 // ② 옆 글 — 표의 센서 측정점에서 다시 계산 (2026-12-11: 기준을 다시 기록하거나 측정점을 지운 뒤에도 지난 기준의
@@ -680,22 +669,95 @@ function vaporMblEarlyRecordReason({ peak, readiness, minute }) {
     const state = readiness ? readiness.state : null;
     if (state !== "heating" && state !== "settling") return null;
     if (minute && minute.ready && Number.isFinite(minute.delta_kPa) && minute.delta_kPa > VAPOR_MBL_PLATEAU_KPA_PER_MIN) {
-        return `압력이 아직 오르는 중입니다(1분에 ${vaporMblSigned(minute.delta_kPa)} kPa). 지금 기록하면 증기 압력이 낮게 나옵니다.`;
+        return `압력이 아직 오르는 중입니다(1분에 ${vaporMblSigned(minute.delta_kPa)} kPa). 압력이 더 오르지 않을 때 기록하세요.`;
     }
-    return "압력이 더 오르지 않는지 아직 확인하지 못했습니다 (수조를 옮기고 1분쯤 지나야 알 수 있습니다). " +
-           "지금 기록하면 증기 압력이 낮게 나올 수 있습니다.";
+    return "압력이 더 오르지 않는지 아직 확인하지 못했습니다 (따뜻한 물에 담그고 1분쯤 지나야 알 수 있습니다). " +
+           "압력이 더 오르지 않을 때 기록하세요.";
 }
 
-// 새 단계의 방향 — 수조가 플라스크 속보다 따뜻하면 데우는 단계(+1), 차면 식히는 단계(−1) (2026-12-11).
-// 전에는 수조 온도 '값'이 바뀐 방향이었음: 데우는 중에 같은 수조를 다시 읽어 1 °C 낮은 값을 [적용]하면 '식히는 단계'가 되어
-// 정점 규칙·확인 칸이 꺼지고 "다 식었습니다"가 정점 전에 떴다 (수조는 플라스크가 데워지는 동안 1–2 °C 식는다).
-// 둘이 0.5 °C 안이면 앞 단계의 방향 그대로, 플라스크 속 온도를 모르면(표 범위 밖 등) 값이 바뀐 방향(fallback).
-function vaporMblStepDirection({ T_bath, T_flask, prevDir = 0, fallback = 0 }) {
+// 새 단계의 방향 (온도계 [적용]) — 적용한 물 온도가 바뀐 쪽 (2026-12-12: 센서 압력으로 계산한 플라스크 속 온도는 쓰지 않음 —
+// 실측에서 그 값이 온도 센서보다 높게 나와 데우는 중에 '다 식을 때까지 기다리세요'가 떴음). 같은 물을 다시 읽은 작은 차이(3 °C 미만)는
+// vaporMblIsReRead 가 먼저 걸러 새 단계를 시작하지 않음. 0.5 °C 안이면 앞 단계의 방향 그대로, 그것도 없으면 fallback 의 부호.
+function vaporMblStepDirection({ prevT, newT, prevDir = 0, fallback = 0 }) {
     const sign = (v) => (v > 0 ? 1 : v < 0 ? -1 : 0);
-    if (!Number.isFinite(T_bath) || !Number.isFinite(T_flask)) return sign(fallback);
-    if (T_bath > T_flask + VAPOR_MBL_READY_GAP_C) return 1;
-    if (T_bath < T_flask - VAPOR_MBL_READY_GAP_C) return -1;
+    if (Number.isFinite(prevT) && Number.isFinite(newT) && Math.abs(newT - prevT) > VAPOR_MBL_READY_GAP_C) return sign(newT - prevT);
     return sign(prevDir) || sign(fallback);
+}
+
+// ── 2026-12-12 온도 센서 = 플라스크 속 물 (실측: GDX-TMP 끝을 플라스크 안 물에 넣음 — 수조 온도가 아님) ──
+
+// 물 온도의 1분 변화 (°C) — 압력의 '1분 변화'와 같은 정의 (최근 10 s 평균 − 60 s 전 10 s 평균). samples = 온도 VaporMblSampleBuffer.
+// 반환: { ready, delta_C (재는 중이면 null), remainingSec }
+function vaporMblTempMinute(samples, nowMs) {
+    const m = vaporMblMinuteChange(samples, nowMs);
+    return { ready: m.ready, delta_C: m.ready ? m.delta_kPa : null, remainingSec: m.remainingSec };
+}
+
+// 온도 센서 — 새 단계를 시작하는가. refT = 앞 측정점의 온도 (측정점이 없으면 기준 온도 T₀).
+//   데우는 단계(+1): 물 온도가 refT 보다 3 °C 이상 높아짐 (또는 30 s 안에 3 °C 넘게 올랐고 refT 보다 높음 — jump = vaporMblBathJump).
+//   식히는 단계(−1): refT 보다 3 °C 이상 낮아졌고, 기준 온도 근처(마무리 점검 — 5 °C 안)이거나 30 s 안에 3 °C 넘게 떨어짐
+//                    (기록한 뒤 같은 물이 천천히 식는 것은 새 단계가 아님).
+// 이미 그 방향의 단계이고 아직 기록하지 않았으면 0. 반환: +1 | −1 | 0 (새 단계 아님)
+function vaporMblWaterStep({ T, refT, T0, dir = 0, recordedHere = false, jump = null }) {
+    if (!Number.isFinite(T) || !Number.isFinite(refT)) return 0;
+    const free = (d) => dir !== d || Boolean(recordedHere);
+    const jumped = Boolean(jump && jump.moved && Number.isFinite(jump.delta_C));
+    if (free(1) && (T >= refT + VAPOR_MBL_MOVE_JUMP_C || (jumped && jump.delta_C > 0 && T > refT))) return 1;
+    const nearT0 = Number.isFinite(T0) && Math.abs(T - T0) <= VAPOR_MBL_CLOSING_NEAR_C;
+    if (free(-1) && T <= refT - VAPOR_MBL_MOVE_JUMP_C && (nearT0 || (jumped && jump.delta_C < 0))) return -1;
+    return 0;
+}
+
+// 온도 센서의 '다 데워짐' — 물 온도가 더 오르지 않고(1분 변화 ≤ +0.2 °C — 정점을 지나 내려가는 중도) 압력도 더 오르지 않을 때
+// (압력 정점 — 정점 추적기의 peaked·plateau, 또는 압력 1분 변화 ≤ +0.05 kPa). 센서 압력으로 계산한 플라스크 속 온도는 쓰지 않음.
+// 식히는 단계(dir < 0): 물 온도와 압력이 둘 다 멈춤 (|물 1분 변화| ≤ 0.2 °C · |압력 1분 변화| ≤ 0.1 kPa).
+// tempMinute = vaporMblTempMinute, minute = 압력 vaporMblMinuteChange, peak = VaporMblPeakTracker.state() (dir 0 = 아직 기준 물 → "unknown")
+// 반환: { state: "heating"(물 온도가 아직 오름·재는 중) | "settling"(물 온도는 멈췄는데 압력이 아직 오름) | "ready" | "cooling" | "unknown",
+//         gap_C: null, rule?: "temp" | "peak" | "plateau" | "flat", long? }
+function vaporMblWaterReadiness({ T_water, tempMinute, minute, peak }) {
+    if (!Number.isFinite(T_water) || !peak || !peak.dir) return { state: "unknown", gap_C: null };
+    const tm = (tempMinute && tempMinute.ready && Number.isFinite(tempMinute.delta_C)) ? tempMinute.delta_C : null;
+    const pm = (minute && minute.ready && Number.isFinite(minute.delta_kPa)) ? minute.delta_kPa : null;
+    if (peak.dir < 0) {
+        if (tm === null || Math.abs(tm) > VAPOR_MBL_WATER_RISE_C_PER_MIN) return { state: "cooling", gap_C: null };
+        if (pm !== null && Math.abs(pm) <= VAPOR_MBL_STALL_KPA_PER_MIN) return { state: "ready", gap_C: null, rule: "flat" };
+        return { state: "settling", gap_C: null };
+    }
+    const long = Boolean(peak.long);
+    if (tm === null || tm > VAPOR_MBL_WATER_RISE_C_PER_MIN) return { state: "heating", gap_C: null, rule: "temp", long };
+    if (peak.peaked || peak.plateau) return { state: "ready", gap_C: null, rule: peak.peaked ? "peak" : "plateau" };
+    if (pm !== null && pm <= VAPOR_MBL_PLATEAU_KPA_PER_MIN) return { state: "ready", gap_C: null, rule: "flat" };
+    return { state: "settling", gap_C: null, long };
+}
+
+// 온도 센서 — 다 데워지기 전에 [측정점 기록]: 확인 창의 이유 (절차만 — 값이 어떻게 나올지는 말하지 않음). 반환: 문장 | null
+function vaporMblWaterEarlyReason({ readiness, tempMinute, minute }) {
+    const st = readiness ? readiness.state : null;
+    if ((st !== "heating" && st !== "settling") || readiness.long) return null;
+    const out = [];
+    const tm = (tempMinute && tempMinute.ready && Number.isFinite(tempMinute.delta_C)) ? tempMinute.delta_C : null;
+    if (st === "heating") {
+        out.push(tm === null
+            ? "플라스크 속 물 온도가 더 오르지 않는지 아직 확인하지 못했습니다 (1분쯤 걸립니다)."
+            : `플라스크 속 물 온도가 아직 오르는 중입니다 (1분에 ${vaporMblSigned(tm, 1)} °C).`);
+    }
+    const pm = (minute && minute.ready && Number.isFinite(minute.delta_kPa)) ? minute.delta_kPa : null;
+    if (pm !== null && pm > VAPOR_MBL_PLATEAU_KPA_PER_MIN) out.push(`압력이 아직 오르는 중입니다 (1분에 ${vaporMblSigned(pm)} kPa).`);
+    if (out.length === 0) out.push("압력이 더 오르지 않는지 아직 확인하지 못했습니다.");
+    return `${out.join(" ")} 물 온도와 압력이 더 오르지 않을 때 기록하세요.`;
+}
+
+// 온도계 모드의 '다 데워짐' (2026-12-12) — 데우는 단계는 압력 정점 규칙 그대로 (vaporMblReadiness — 센서 압력으로 계산한 플라스크 속
+// 온도는 판정 안에서만 쓰고 화면에는 보이지 않음). 식히는 단계는 압력이 멈춤 (압력 일정 ✓ + |1분 변화| ≤ 0.1 kPa).
+// 아직 기준 물 그대로(방향 0)는 "unknown". args = vaporMblReadiness 와 같음
+function vaporMblManualReadiness(args) {
+    const pk = args ? args.peak : null;
+    if (!pk || !pk.dir) return { state: "unknown", gap_C: null };
+    if (pk.dir > 0) return vaporMblReadiness(args);
+    const m = args.minute;
+    const flat = Boolean(args.stable && m && m.ready && Number.isFinite(m.delta_kPa) &&
+        Math.abs(m.delta_kPa) <= VAPOR_MBL_STALL_KPA_PER_MIN);
+    return { state: flat ? "ready" : "cooling", gap_C: null };
 }
 
 // 온도계 — [적용]한 값이 '같은 수조를 다시 읽은 값'인가 (새 단계를 시작하지 않고 수조 온도만 고침).
@@ -719,8 +781,7 @@ function vaporMblRisingAgainReason({ peak, moved, minute }) {
     if (!(peak.reheating || moved === "warmer")) return null;
     const rate = (minute && minute.ready && Number.isFinite(minute.delta_kPa))
         ? `(1분에 ${vaporMblSigned(minute.delta_kPa)} kPa)` : "";
-    return `압력이 다시 오르는 중입니다${rate}. 더 따뜻한 수조로 옮겼다면 다 데워진 뒤에 기록해야 합니다. ` +
-           "지금 기록하면 증기 압력이 낮게 나옵니다.";
+    return `압력이 다시 오르는 중입니다${rate}. 더 따뜻한 물로 옮겼다면 압력이 더 오르지 않을 때 기록하세요.`;
 }
 
 // 데우기 진행 (0–1) — 이 수조로 옮길 때의 플라스크 속 온도(T_from)에서 수조 온도까지 얼마나 왔나 (식힐 때도 같은 식).
@@ -997,8 +1058,11 @@ function vaporMblFlaskHot({ T_flask, prev = false, aboveTable = false }) {
 function vaporMblOverPressureText() {
     return `압력이 기준보다 ${VAPOR_MBL_OVERPRESSURE_KPA} kPa 넘게 높습니다. 마개가 밀려 나오지 않게 손으로 눌러 주거나 고정하세요.`;
 }
-function vaporMblFlaskHotText() {
-    return `플라스크 속 온도가 ${VAPOR_MBL_FLASK_HOT_C} °C를 넘었습니다. 수조가 ${VAPOR_MBL_BATH_MAX_C} °C를 넘지 않았는지 확인하세요.`;
+// source = "sensor"(온도 센서가 잰 플라스크 속 물 온도로 판정) | 그 밖(온도계 — 센서 압력으로 계산한 온도로 판정, 그 숫자는 화면에 쓰지 않음)
+function vaporMblFlaskHotText(source = null) {
+    return source === "sensor"
+        ? `플라스크 속 물 온도가 ${VAPOR_MBL_FLASK_HOT_C} °C를 넘었습니다. 수조가 ${VAPOR_MBL_BATH_MAX_C} °C를 넘지 않았는지 확인하세요.`
+        : `플라스크가 ${VAPOR_MBL_FLASK_HOT_C} °C보다 뜨거워졌을 수 있습니다. 수조가 ${VAPOR_MBL_BATH_MAX_C} °C를 넘지 않았는지 확인하세요.`;
 }
 
 // 갑자기 떨어짐 감지 — 센서 관리자(createSensorManager)가 넘기는 10 Hz 값을 받음 (push 마다 한 번 판정). 실물 모드의 값은
@@ -1091,27 +1155,15 @@ function vaporMblClosingCheck({ baseline, T_celsius, P_total_kPa, Pref_kPa, band
     const delta = P_total_kPa - (vaporMblAirPressure(baseline, T_celsius) + Pref_kPa);
     const tol = Number.isFinite(band_kPa) && band_kPa > 0 ? band_kPa : VAPOR_MBL_CLOSING_TOL_KPA;
     const level = Math.abs(delta) <= tol ? "ok" : delta < 0 ? "low" : "high";
-    return { delta_kPa: delta, band_kPa: tol, source, level };
+    return { delta_kPa: delta, band_kPa: tol, source, level,
+             P_total_kPa, P0_kPa: baseline.P0_kPa, T0_celsius: baseline.T0_celsius, T_celsius };
 }
 
-// 마무리 점검 결과 글 (단정하지 않음 — '~였던 것으로 보입니다', '~수 있습니다')
+// 마무리 점검 결과 글 (2026-12-12 — 숫자만 나란히, 판정 없음: 같음·낮음·높음과 원인은 AI 튜터 맥락에만 — level·delta_kPa 는 결과에 그대로)
 function vaporMblClosingText(result) {
-    if (!result || !Number.isFinite(result.delta_kPa)) return "";
-    const d = result.delta_kPa;
-    const tol = Number.isFinite(result.band_kPa) ? result.band_kPa : VAPOR_MBL_CLOSING_TOL_KPA;
-    const range = `이 방법에서 흔한 범위 ±${tol.toFixed(2)} kPa`;
-    if (result.level === "ok") {
-        return `마무리 점검: 기준 때와 같습니다 (차이 ${vaporMblSigned(d)} kPa · ${range} 안). 공기 양과 부피가 그대로였던 것으로 보입니다.`;
-    }
-    if (result.level === "low") {
-        const check = result.source === "sensor" ? "온도 센서가 플라스크 옆 물에 잠겨 있는지" : "온도계 값이 지금 물 온도와 같은지";
-        return `마무리 점검: 기준 때보다 ${Math.abs(d).toFixed(2)} kPa 낮습니다 (${range} 밖). ` +
-               `물 온도를 1 °C 다르게 읽어도 0.5 kPa쯤 달라지니 ${check} 먼저 확인하세요. ` +
-               "그래도 낮다면 데우는 동안 공기가 조금 빠져나갔거나 마개가 밀려 부피가 달라졌을 수 있습니다 " +
-               "(높은 온도의 측정점이 낮게 나왔다면 이 때문일 수 있습니다).";
-    }
-    return `마무리 점검: 기준 때보다 ${Math.abs(d).toFixed(2)} kPa 높습니다 (${range} 밖). ` +
-           "플라스크가 아직 덜 식었을 수 있으니 몇 분 뒤 다시 눌러 보세요. (기준을 일찍 기록한 경우에도 이렇게 나옵니다.)";
+    if (!result || !Number.isFinite(result.P_total_kPa) || !Number.isFinite(result.P0_kPa)) return "";
+    const t = (v) => (Number.isFinite(v) ? ` (${v} °C)` : "");
+    return `마무리 점검: 기준 때 ${result.P0_kPa.toFixed(2)} kPa${t(result.T0_celsius)} · 지금 ${result.P_total_kPa.toFixed(2)} kPa${t(result.T_celsius)}`;
 }
 
 // 센서 기록 CSV 한 줄 — VAPOR_MBL_LOG_HEADERS 순서. 값이 없으면 빈 칸.
@@ -1147,56 +1199,30 @@ function vaporMblLogState({ live, hasBaseline, recordedHere, noRise, readiness }
     }
 }
 
-// 화면의 '증기 압력 (측정)' 칸과 압력 막대가 무엇을 보일지 (2단계 — 화면의 증기 압력 숫자는 한 번에 하나).
-//   number: "live"     지금 값 (센서 압력 − P_air(수조 온도))
-//           "hidden"   숫자 대신 '—' + note (데우는 중·식히는 중에는 수조 온도로 계산한 값이 뜻이 없고, 온도계 모드의 정점에서는
-//                      적용한 온도가 담글 때 읽은 낡은 값이라 지금 온도를 넣기 전에는 계산하지 않음.
-//                      note: '다 데워지면 표시' / '다 식으면 표시' / 기준 뒤 아직 수조를 옮기기 전(tempDir 0) '압력이 멈추면 표시')
-//           "recorded" 기록한 값 (온도계 모드 — 기록 뒤 수조가 식어도 적용한 온도는 그대로라 지금 값이 어긋남)
-//   bar:    "measure"  측정과 같은 분해 (공기 몫 = P_air(수조 온도), 수증기 몫 = '증기 압력 (측정)'과 같은 숫자)
-//           "estimate" 플라스크 속 온도로 나눈 추정 (공기 몫 = P_air(플라스크 속 온도)) + barNote
-//           "total"    나누지 않음 (기준 전·플라스크 속 온도를 모름)
-// s = { hasBaseline, live, readiness, noRise, source, heatingStep (peak.dir > 0), recordedHere, flaskKnown, bathKnown, P_vap_kPa, tempDir,
-//       closingNear (마무리 점검 차례 — 측정점을 기록한 뒤 기준 때와 비슷한 온도의 물로 되돌림) }
-// 2026-12-11 비교 점검: 마무리 점검 차례·압력이 거의 오르지 않음(두 모드)·온도계 모드에서 플라스크 속 온도를 모름(기준 표 범위 밖)에도
-//   숫자를 가림 — 기준 온도 근처의 값은 보정식상 거의 기준 표 값이고, 오르지 않은 압력·모르는 플라스크 온도로는 0 보다 작거나
-//   뜻 없는 값이 '증기 압력 (측정)'으로 보였음.
+// 화면의 '증기 압력 (측정)' 칸과 압력 막대가 무엇을 보일지 (2026-12-12 — 화면은 잰 값만: 센서 압력으로 계산한 플라스크 속 온도·
+// '압력이 거의 오르지 않음' 같은 판정은 쓰지 않음. 0 보다 작은 값도 잰 그대로 보임).
+//   number: "live"     지금 값 (센서 압력 − P_air(물 온도))
+//           "hidden"   숫자 대신 '—' + note (다 데워지기·식기 전 · 온도계 모드의 정점 뒤 지금 온도계 값을 넣기 전 · 마무리 점검 차례)
+//           "recorded" 기록한 값 (온도계 모드 — 기록 뒤 물이 식어도 적용한 온도는 그대로라 지금 값이 어긋남)
+//   bar:    "measure"  공기 몫 = P_air(물 온도), 수증기 몫 = 센서 압력 − 공기 몫 (0 이상일 때만)
+//           "total"    나누지 않음 (기준 전 · 온도계 모드에서 다 데워지기 전 — 적용한 온도는 다 데워진 뒤의 온도 · 수증기 몫이 0 보다 작음)
+//   온도 센서는 플라스크 속 물 온도를 직접 재므로 데우는 중에도 막대를 나눔 (숫자는 다 데워진 뒤에 — 한 번에 하나)
+// s = { hasBaseline, live, readiness, source, heatingStep (peak.dir > 0), recordedHere, bathKnown, P_vap_kPa, tempDir, closingNear }
 function vaporMblPvapView(s) {
     const st = s.readiness ? s.readiness.state : "unknown";
-    const estimate = s.flaskKnown ? "estimate" : "total";
     if (!s.hasBaseline || !s.live) return { number: "live", note: "", bar: "total", barNote: "" };
-    const tail = "플라스크 속 온도로 나눈 추정";
-    const barNoteIf = s.flaskKnown ? tail : "";
-    if (s.closingNear) {
-        // 숫자만 가리고, 아직 식는 중이면 막대 아래 글은 식히는 단계와 같게 '식는 중 — …' (마무리 점검을 누를 때를 알려 줌)
-        const coolingNow = !s.noRise && (st === "cooling" || (st === "settling" && !s.heatingStep && s.tempDir < 0));
-        return { number: "hidden", note: "마무리 점검 중에는 표시 안 함", bar: estimate, barNote: coolingNow ? `식는 중 — ${tail}` : barNoteIf };
-    }
-    if (s.noRise) return { number: "hidden", note: "압력이 오르면 표시", bar: estimate, barNote: barNoteIf };
-    if (!s.noRise && !s.recordedHere && (st === "heating" || st === "cooling" || st === "settling")) {
-        // 기준을 기록한 뒤 아직 수조를 옮기지 않음 (데우는 단계도 식히는 단계도 아님 — tempDir 0): 압력이 멈추기를 기다리는 중
-        if (!s.heatingStep && !(s.tempDir < 0) && !(s.tempDir > 0)) {
-            return { number: "hidden", note: "압력이 멈추면 표시", bar: estimate, barNote: s.flaskKnown ? tail : "" };
-        }
-        const cooling = st === "cooling" || (st === "settling" && !s.heatingStep && s.tempDir < 0);
-        return {
-            number: "hidden", note: cooling ? "다 식으면 표시" : "다 데워지면 표시",
-            bar: estimate, barNote: `${cooling ? "식는 중" : "데워지는 중"} — ${tail}`,
-        };
-    }
-    if (s.source === "manual" && s.recordedHere) {
-        return { number: "recorded", note: "기록한 값", bar: estimate, barNote: tail };
-    }
-    // 온도계 — '다 데워짐/다 식음'·'더 오르지 않음'에서 적용한 온도는 담글 때 읽은 값이라 그 값으로 계산한 숫자는 뜻이 없음
-    // (다 식음은 '플라스크 속 = 적용한 온도'로 정하므로 이론값과의 차이가 늘 0 에 가깝게 보였음 — 2026-12-11 검토 A-F5).
-    // 수조를 옮긴 뒤(데우는·식히는 단계)에만 — 기준을 기록한 그 물에서는 숫자를 그대로 보임 (기준 온도의 보정값)
+    const sensorT = s.source === "sensor";
+    const splitOk = Boolean(s.bathKnown) && Number.isFinite(s.P_vap_kPa) && s.P_vap_kPa >= 0;
+    const bar = (allow) => ({ bar: allow && splitOk ? "measure" : "total", barNote: "" });
+    if (s.closingNear) return { number: "hidden", note: "마무리 점검 중에는 표시 안 함", ...bar(sensorT) };
     const stepped = Boolean(s.heatingStep) || s.tempDir < 0 || s.tempDir > 0;
-    if (s.source === "manual" && stepped && !s.noRise && (st === "ready" || st === "stalled" || !s.flaskKnown)) {
-        return { number: "hidden", note: "지금 온도계 값을 넣으면 계산", bar: estimate, barNote: barNoteIf };
+    if (stepped && !s.recordedHere && (st === "heating" || st === "cooling" || st === "settling")) {
+        const cooling = st === "cooling" || (!s.heatingStep && s.tempDir < 0);
+        return { number: "hidden", note: cooling ? "다 식으면 표시" : "다 데워지면 표시", ...bar(sensorT) };
     }
-    // 측정과 같은 분해 — 수증기 몫이 0 보다 작으면 막대로 그릴 수 없으므로 추정으로
-    if (s.bathKnown && Number.isFinite(s.P_vap_kPa) && s.P_vap_kPa >= 0) return { number: "live", note: "", bar: "measure", barNote: "" };
-    return { number: "live", note: "", bar: estimate, barNote: s.flaskKnown ? tail : "" };
+    if (!sensorT && s.recordedHere) return { number: "recorded", note: "기록한 값", ...bar(true) };
+    if (!sensorT && stepped) return { number: "hidden", note: "지금 온도계 값을 넣으면 계산", ...bar(false) };
+    return { number: "live", note: "", ...bar(true) };
 }
 
 // 압력 막대의 두 몫과 범례 (2단계) — bar = vaporMblPvapView 의 bar ("measure" | "estimate"), barNote = 추정일 때 괄호 안 글.
@@ -1220,101 +1246,62 @@ function vaporMblPressureSplit({ baseline, P_total_kPa, T_bath, T_flask, bar, ba
     return { air_kPa: air, vap_kPa: vap, legend };
 }
 
-// 압력 막대 전체 (순수) — 두 몫·세로선·막대 아래 글. renderPressureBar 가 이 결과로 그리고, AI 튜터 맥락(getContext 의
-// pressureBarText)과 응답 점검 도구(tools/tutor-eval/sensor-screen.cjs)가 같은 글을 씀 — 화면과 튜터가 서로 다른 말을 하지 않게.
-// s = { connected, baseline, P_total_kPa, T_bath(수조 온도 | null), T_flask(플라스크 속 온도 | null), view(vaporMblPvapView 결과),
-//       tempDir(+1 데움 · −1 식힘 · 0 아직 기준 물), Pref_bath_kPa(수조 온도의 기준 표 값 | null) }
-// 반환: { legend, split(null | vaporMblPressureSplit 결과), target_kPa(이 수조에서 다 데워졌을(식었을) 때의 센서 압력 | null), showTarget }
-//   세로선은 수조를 옮긴 뒤에만 (tempDir ≠ 0 — 기준 물 그대로일 때는 막대 끝과 같아 뜻이 없음)
+// 압력 막대 전체 (순수) — 두 몫·막대 아래 글. renderPressureBar 가 이 결과로 그리고, AI 튜터 맥락(getContext 의
+// pressureBarText)과 응답 점검 도구(tools/tutor-eval/sensor-screen.cjs)가 같은 글을 씀.
+// 2026-12-12: 나눔은 물 온도로만 ("measure") — 센서 압력으로 계산한 플라스크 속 온도로 나눈 추정과 '다 데워지면 약 … kPa' 세로선은 없앰.
+// s = { connected, baseline, P_total_kPa, T_bath(물 온도 | null), view(vaporMblPvapView 결과) } (T_flask·tempDir·Pref_bath_kPa 는 받기만 함)
+// 반환: { legend, split(null | vaporMblPressureSplit 결과), target_kPa: null, showTarget: false }
 function vaporMblPressureBar(s) {
     const none = (legend) => ({ legend, split: null, target_kPa: null, showTarget: false });
     const P = s.P_total_kPa;
     if (!Number.isFinite(P)) {
         return none(s.connected ? "센서 값을 기다리는 중입니다." : "기체 압력 센서를 연결하면 압력이 보입니다.");
     }
-    const view = s.view || { bar: "total", barNote: "" };
-    const split = (s.baseline && view.bar !== "total") ? vaporMblPressureSplit({
-        baseline: s.baseline, P_total_kPa: P, T_bath: s.T_bath, T_flask: s.T_flask, bar: view.bar, barNote: view.barNote,
+    const view = s.view || { bar: "total" };
+    const split = (s.baseline && view.bar === "measure") ? vaporMblPressureSplit({
+        baseline: s.baseline, P_total_kPa: P, T_bath: s.T_bath, bar: "measure",
     }) : null;
     if (!split) {
         return none(s.baseline
-            ? `센서 압력 ${P.toFixed(1)} kPa — 플라스크 속 온도를 계산할 수 없어 나누지 않았습니다 (기준 표 범위 밖).`
+            ? `센서 압력 ${P.toFixed(1)} kPa (공기 + 수증기 — 증기 압력이 표시되면 두 몫으로 나눠 보여 줍니다)`
             : `센서 압력 ${P.toFixed(1)} kPa — ① 기준을 기록하면 공기 몫과 수증기 몫으로 나눠 보여 줍니다.`);
     }
-    const T = s.T_bath;
-    const target = (Number.isFinite(T) && Number.isFinite(s.Pref_bath_kPa))
-        ? vaporMblAirPressure(s.baseline, T) + s.Pref_bath_kPa : null;
-    const showTarget = target !== null && s.tempDir !== 0;
-    return {
-        legend: split.legend +
-            (showTarget ? ` · 세로선 = 수조 ${T} °C까지 ${s.tempDir < 0 ? "다 식으면" : "다 데워지면"} 약 ${target.toFixed(1)} kPa` : ""),
-        split, target_kPa: target, showTarget,
-    };
+    return { legend: split.legend, split, target_kPa: null, showTarget: false };
 }
 
-// 데우기 막대 (2단계) — 막대 길이(%)·모양·글.
-// s = { readiness, heatingStep (데우는 단계 — 압력 정점 규칙), noRise, T_flask, T_bath, progress (0–1), tempDir,
-//       hideFlask (온도계 확인 칸이 열려 있음 — 플라스크 속 온도 숫자를 가림: 그 값을 '지금 온도계 값'에 넣지 않게),
-//       risingAgain (온도계 — 정점·기록 뒤 압력이 다시 오르는 중: 더 따뜻한 수조로 옮기고 [적용] 전. 앞 수조의 정점이 남아 있어도
-//                    '다 데워짐 ✓'로 보이지 않게 — 2026-12-11) }
-// 반환: { pct, state: "" | "done" | "stalled", text }
-//   데우는 단계의 '다 데워짐' = 막대가 가득 참 + '다 데워짐 ✓ — 압력이 더 오르지 않음' (수조 온도와의 차이로 정하지 않으므로 온도 숫자 없음)
+// 데우기 줄 (2026-12-12 — 글만: 진행 막대·플라스크 속 온도 숫자 없음). s = { readiness, heatingStep, tempDir, source, risingAgain
+//   (온도계 — 정점·기록 뒤 압력이 다시 오르는 중: 더 따뜻한 물로 옮기고 [적용] 전) }
+// 반환: { state: "" | "done" | "stalled", text }
 function vaporMblHeatView(s) {
     const r = s.readiness || { state: "unknown" };
-    const Tf = Number.isFinite(s.T_flask) ? s.T_flask.toFixed(1) : "—";
-    const temps = s.hideFlask ? "" : `플라스크 속 ${Tf} °C · 수조 ${s.T_bath} °C`;
-    const dash = temps ? ` — ${temps}` : "";
-    const cooling = r.state === "cooling" || (r.state !== "heating" && !s.heatingStep && s.tempDir < 0);
-    const verb = cooling ? ["다 식음", "식는 중"] : ["다 데워짐", "데워지는 중"];
-    // '거의 오르지 않음'(담그지 않은 플라스크 등)이 정점 판정보다 먼저 — 온도계 모드에서 정점 규칙이 ready 여도 '다 데워짐 ✓'로 보이지 않게
-    const again = Boolean(s.heatingStep && s.risingAgain && !s.noRise);
-    const peakReady = Boolean(s.heatingStep && r.state === "ready" && !s.noRise && !again);
-    const pct = Math.round((peakReady ? 1 : (Number.isFinite(s.progress) ? s.progress : 0)) * 100);
-    if (s.noRise) return { pct, state: "stalled", text: `거의 오르지 않음${dash}` };
-    if (again) return { pct, state: "", text: `압력이 다시 오르는 중${dash}` };
-    if (peakReady) return { pct, state: "done", text: "다 데워짐 ✓ — 압력이 더 오르지 않음" };
-    if (r.state === "ready") return { pct, state: "done", text: `${verb[0]} ✓${dash}` };
+    const sensorT = s.source === "sensor";
+    const cooling = r.state === "cooling" || (!s.heatingStep && s.tempDir < 0);
+    if (s.heatingStep && s.risingAgain) return { state: "", text: "압력이 다시 오르는 중" };
+    if (r.state === "ready") {
+        if (cooling) return { state: "done", text: sensorT ? "다 식음 ✓ — 물 온도와 압력이 멈춤" : "다 식음 ✓ — 압력이 멈춤" };
+        return { state: "done", text: sensorT ? "다 데워짐 ✓ — 물 온도와 압력이 더 오르지 않음" : "다 데워짐 ✓ — 압력이 더 오르지 않음" };
+    }
     if (r.state === "stalled") {
-        const head = (r.rule === "peak" || r.rule === "plateau") ? "압력이 더 오르지 않음"
-            : r.rule === "falling" ? "오르지 않고 내려가는 중" : "1분 넘게 그대로";
-        return { pct, state: "stalled", text: `${head}${dash}` };
+        return { state: "stalled", text: r.rule === "falling" ? "압력이 오르지 않고 내려가는 중" : "압력이 1분 넘게 거의 그대로" };
     }
+    if (cooling) return { state: "", text: r.state === "settling" ? "거의 다 식음 — 압력이 멈추기를 기다리는 중" : "식는 중" };
     if (r.state === "settling") {
-        const wait = s.heatingStep ? "압력이 더 오르지 않을 때까지 기다리는 중" : "압력이 멈추기를 기다리는 중";
-        return { pct, state: "", text: `거의 ${verb[0]} — ${wait}` + (temps ? ` (${temps})` : "") };
+        return { state: "", text: sensorT ? "물 온도는 더 오르지 않음 — 압력이 더 오르지 않을 때까지 기다리는 중"
+            : "거의 다 데워짐 — 압력이 더 오르지 않을 때까지 기다리는 중" };
     }
-    return {
-        pct, state: "",
-        text: s.hideFlask ? `${verb[1]} (온도계 값을 넣는 동안 온도 가림)`
-            : `${verb[1]} ${pct} % — 플라스크 속 ${Tf} °C → 수조 ${s.T_bath} °C`,
-    };
+    // 온도계 모드의 '데워지는 중'은 압력이 실제로 오르는지와 상관없이 (플라스크가 덜 담겼으면 압력이 그대로일 수 있음) — 압력이 오른다고 쓰지 않음
+    if (r.state === "heating") return { state: "", text: sensorT ? "데워지는 중 — 물 온도가 아직 오름" : "데워지는 중 — 압력이 더 오르지 않을 때까지 기다리는 중" };
+    return { state: "", text: "" };
 }
 
-// 온도 센서의 수조 온도가 변하는 중인가 — #vapor-mbl-warn 한 줄 (숫자 없이: 화면 낭독기가 읽음. 빠르기는 온도 센서 값 옆에 따로 보임).
-//   기준 전: 물 온도가 1분에 0.3 °C 넘게 변함 (기준은 멈춘 물에서).
-//   기준 뒤: 수조가 저절로 식는 것(1분에 0.3–0.5 °C)은 정상 — 정점 규칙이 바로 그것을 씀. 오르는 중(가열·온도 센서를 막 옮김)이거나
-//            1분에 1 °C 넘게 내려갈 때만 알림.
-// drift = vaporMblBathDrift (°C/분 | null). 반환: null | { kind: "changing" | "rising" | "falling", text }
+// 온도 센서의 물 온도가 변하는 중인가 — #vapor-mbl-warn 한 줄 (숫자 없이: 화면 낭독기가 읽음. 빠르기는 온도 센서 값 옆에 따로 보임).
+// 기준 전에만: 물 온도가 1분에 0.3 °C 넘게 변함 (기준은 멈춘 물에서). 2026-12-12: 온도 센서는 플라스크 속 물에 있으므로 기준 뒤에
+// 물 온도가 오르내리는 것은 데우는·식는 과정 그 자체 — 알리지 않음 ('지금 할 일'이 기다리라고 함).
+// drift = vaporMblBathDrift (°C/분 | null). 반환: null | { kind: "changing", text }
 function vaporMblBathDriftNote({ drift, hasBaseline }) {
-    if (!Number.isFinite(drift)) return null;
-    if (!hasBaseline) {
-        if (Math.abs(drift) <= VAPOR_MBL_BATH_DRIFT_C_PER_MIN) return null;
-        return { kind: "changing", text: "물 온도가 변하는 중입니다. 온도 센서를 막 넣었다면 잠시 기다리세요." };
-    }
-    if (drift > VAPOR_MBL_BATH_DRIFT_C_PER_MIN) {
-        return {
-            kind: "rising",
-            text: "수조 온도가 오르는 중입니다. 온도 센서를 막 옮겼다면 잠시 기다리세요. " +
-                  "수조를 가열하고 있다면 가열을 멈춰야 압력이 멈춥니다.",
-        };
-    }
-    if (drift < -VAPOR_MBL_BATH_FAST_COOL_C_PER_MIN) {
-        return {
-            kind: "falling",
-            text: "수조 온도가 빠르게 내려가는 중입니다. 온도 센서가 수조 속 플라스크 옆에 잠겨 있는지 확인하세요.",
-        };
-    }
-    return null;
+    if (!Number.isFinite(drift) || hasBaseline) return null;
+    if (Math.abs(drift) <= VAPOR_MBL_BATH_DRIFT_C_PER_MIN) return null;
+    return { kind: "changing", text: "물 온도가 변하는 중입니다. 온도 센서를 막 넣었다면 잠시 기다리세요." };
 }
 
 // 온도계 확인 칸 — 넣은 값이 적용한 수조 온도와 5 °C 넘게 다를 때 칸 안에서 한 번 되묻는 글
@@ -1340,67 +1327,59 @@ function vaporMblClosingHint({ T0_celsius, source }) {
            (source === "sensor" ? "." : " — 그 물 온도를 '온도계 값'에 넣어 [적용].");
 }
 
-// 단계 막대의 수조 온도 — 첫 수조 40 °C 부터 10 °C 씩 수조 최고 60 °C 까지 (안내 문구 vaporMblNextBath 와 같음)
-function vaporMblStepTemps() {
-    const out = [];
-    for (let T = VAPOR_MBL_FIRST_BATH_C; T <= VAPOR_MBL_BATH_MAX_C; T += VAPOR_MBL_BATH_STEP_C) out.push(T);
-    return out;
-}
-
-// 단계 막대 (준비 → 센서 연결 → 실온 기준 → 40·50·60 °C → 결과) — 제안일 뿐 다른 온도의 측정점도 기록할 수 있음.
-// s = { prepDone(준비 점검을 모두 표시), connected(기체 압력 센서), hasBaseline, T_bath,
-//       pointTemps(지금 기준으로 기록한 센서 측정점 온도들), exported(측정점 CSV 를 저장했고 그 뒤 바뀐 것 없음) }
-// 40·50·60 °C 단계 = 그 온도에서 5 °C 안의 측정점이 있으면 완료. 지금 단계 = 수조 온도가 그 단계 근처면 그 단계,
-// 아니면 아직 안 한 첫 단계 (측정점이 단계 수만큼 쌓였으면 '결과').
+// 단계 막대 (준비 → 센서 연결 → 실온 기준 → 측정 1 · 2 · 3 → 결과, 2026-12-12) — 정해 둔 온도 없음. 측정 칸은 기록하면 그 측정점의
+// 온도를 보임 ('측정 1 · 43.2 °C'). 3개보다 더 기록해도 됨 — 마지막 칸이 '측정 3–5 · 58.1 °C'처럼 마지막 측정점을 보임.
+// s = { prepDone(준비 점검을 모두 표시), connected(기체 압력 센서), hasBaseline,
+//       pointTemps(지금 기준으로 기록한 센서 측정점 온도들 — 기록 순서), exported(측정점 CSV 를 저장했고 그 뒤 바뀐 것 없음) }
 // 반환: [{ key, label, state: "done" | "current" | "todo" }]
 function vaporMblSteps(s) {
-    const temps = vaporMblStepTemps();
-    const pts = (s.pointTemps || []).filter(Number.isFinite);
-    const doneT = temps.map((T) => pts.some((p) => Math.abs(p - T) < VAPOR_MBL_STEP_BAND_C));
+    const pts = (s.pointTemps || []).map(Number).filter(Number.isFinite);
+    const n = VAPOR_MBL_POINT_STEPS;
+    const tText = (T) => `${Math.round(T * 10) / 10} °C`;
+    const measure = [];
+    for (let i = 1; i <= n; i++) {
+        let label = `측정 ${i}`;
+        if (i === n && pts.length > n) label = `측정 ${n}–${pts.length} · ${tText(pts[pts.length - 1])}`;
+        else if (i <= pts.length) label = `측정 ${i} · ${tText(pts[i - 1])}`;
+        measure.push({ key: `p${i}`, label, done: i <= pts.length });
+    }
     const steps = [
         { key: "prep", label: "준비", done: Boolean(s.prepDone || s.connected || s.hasBaseline) },
         { key: "connect", label: "센서 연결", done: Boolean(s.connected) },
         { key: "base", label: "실온 기준", done: Boolean(s.hasBaseline) },
-        ...temps.map((T, i) => ({ key: `t${T}`, label: `${T} °C`, done: doneT[i] })),
+        ...measure,
         { key: "result", label: "결과", done: Boolean(s.exported && pts.length > 0) },
     ];
     let current = null;
     if (!steps[0].done) current = "prep";
     else if (!s.connected) current = "connect";
     else if (!s.hasBaseline) current = "base";
-    else {
-        const T = Number.isFinite(s.T_bath) ? s.T_bath : null;
-        const inBand = T === null ? undefined
-            : temps.find((t, i) => !doneT[i] && Math.abs(T - t) < VAPOR_MBL_STEP_BAND_C);
-        const firstTodo = temps.find((t, i) => !doneT[i]);
-        if (inBand !== undefined) current = `t${inBand}`;
-        else if (firstTodo !== undefined && pts.length < temps.length) current = `t${firstTodo}`;
-        else if (!steps[steps.length - 1].done) current = "result";
-    }
+    else if (pts.length < n) current = `p${pts.length + 1}`;
+    else if (!steps[steps.length - 1].done) current = "result";
     return steps.map((x) => ({
         key: x.key, label: x.label, state: x.key === current ? "current" : x.done ? "done" : "todo",
     }));
 }
 
 // '지금 할 일' 한 줄 (vapor.html #vapor-mbl-next) — 패널 상태 → { kind, text, live, target }
-//   kind: "todo"(할 일) | "wait"(기다림) | "done"(기록 완료) | "warn"(경고·이상)
-//   text: 화면 문구, live: 화면 낭독기용 문구 (자주 바뀌는 숫자 없이 — 같은 문구면 다시 읽지 않음. 1분 변화·남은 초·
-//         플라스크 속 온도·온도 센서가 재는 수조 온도·입력 중인 값은 text 에만)
+//   kind: "todo"(할 일) | "wait"(기다림) | "done"(기록 완료) | "warn"(경고)
+//   text: 화면 문구, live: 화면 낭독기용 문구 (자주 바뀌는 숫자 없이 — 같은 문구면 다시 읽지 않음).
+//         2026-12-12: 바뀌는 값(온도 센서가 재는 물 온도·1분 변화·남은 초)은 할 일 문장이 아니라 끝의 괄호 안에만 — 할 일의 대상으로
+//         바뀌는 숫자를 쓰지 않음 (실측: '37.1 °C 수조에 담그고 …'의 숫자가 계속 바뀌었음)
 //   target: 지금 누를 버튼 (테두리 강조 + 그 단계의 주 버튼)
-//           "connect" | "apply" | "baseline" | "record" | "export" | "confirm" | "closing" | null (경고는 할 일이 둘일 수 있어 강조 없음)
+//           "connect" | "apply" | "baseline" | "record" | "export" | "confirm" | "closing" | null
 // s = { connecting, tConnecting, supported, ble, usb, connected, live, waitingFirst, lost,
-//       tSource("sensor" 온도 센서 연결됨 | "manual" 온도계), tLost(온도 센서가 끊김 — 아직 새 온도 적용 전), tWaitingFirst,
-//       T(수조 온도 — 온도 센서 5 s 평균 또는 [적용]한 온도계 값), input: { dirty, value }(온도계 칸), confirming(온도계 확인 칸이 열림),
-//       hasBaseline, T0, stability(판정 state), minute(vaporMblMinuteChange), bathDrift(°C/분 | null),
-//       T_flask(센서 압력으로 계산한 플라스크 속 온도 | null), readiness(vaporMblReadiness), progress(0–1 | null), tempDir(+1 데움·−1 식힘),
-//       peak(VaporMblPeakTracker 상태 — dir > 0 이면 데우는 단계: 압력 정점 규칙의 문구. 없으면 1단계 문구),
-//       noRise(vaporMblCheckNoRise), anomaly(vaporMblCheckPvap — 압력이 일정할 때만), moved(vaporMblBathMoved — 온도계만),
-//       recordedHere(이 수조에서 기록했음 — 기록할 때 잠기고 수조를 옮길 때 풀림), recorded: { T }(그 측정점 — 문장에는 이 온도를 씀),
-//       sensorPoints, exported,
-//       closing: { near(측정점을 기록한 뒤 기준 때와 비슷한 온도의 물로 되돌림), done(마무리 점검을 했음), offer(마지막 수조 뒤 선택 안내) } }
-// 우선순위: 연결 중 → 브라우저 → 수조 > 60 °C → 압력 센서 연결 끊김·연결 전 → 센서 값 없음 → 온도 센서 끊김·값 없음
-//           → 온도계 값 입력만 하고 [적용] 안 함 → 온도계 확인 칸 → 압력이 거의 오르지 않음
-//           → 측정 이상(0 미만·1.5배 — 마무리 점검 차례에는 건너뜀) → 순서대로 할 일
+//       tSource("sensor" 온도 센서 — 플라스크 속 물 | "manual" 온도계), tLost(온도 센서가 끊김 — 아직 새 온도 적용 전), tWaitingFirst,
+//       T(물 온도 — 온도 센서 5 s 평균 또는 [적용]한 온도계 값), input: { dirty, value }(온도계 칸), confirming(온도계 확인 칸이 열림),
+//       hasBaseline, T0, stability(판정 state), minute(압력 vaporMblMinuteChange), tempMinute(물 온도 vaporMblTempMinute — 온도 센서),
+//       bathDrift(°C/분 | null — 기준 전), readiness(vaporMblWaterReadiness | vaporMblManualReadiness), tempDir(+1 데움·−1 식힘·0 기준 물),
+//       peak(VaporMblPeakTracker 상태), moved(vaporMblBathMoved — 온도계만), recordedHere(이 단계에서 기록했음), recorded: { T },
+//       lastT(지금 기준으로 기록한 마지막 측정점의 온도 | null), sensorPoints, exported,
+//       closing: { near(측정점을 기록한 뒤 기준 때와 비슷한 온도의 물로 되돌림), done(마무리 점검을 했음), offer(선택 안내) } }
+// 2026-12-12 개편: 정해 둔 수조 온도(40·50·60 °C) 없음 — '지금보다 따뜻한 물'·'앞 측정점보다 따뜻한 물'. 측정 이상·이론과의 비교는
+//   말하지 않음 (화면은 잰 값만 — AI 튜터 맥락에는 있음).
+// 우선순위: 연결 중 → 브라우저 → 60 °C 초과 → 압력 센서 연결 끊김·연결 전 → 센서 값 없음 → 온도계 값 입력만 하고 [적용] 안 함
+//           → 온도계 확인 칸 → 온도 센서 끊김·값 없음 → 순서대로 할 일
 function vaporMblNextStep(s) {
     const st = (kind, text, target = null, live = text) => ({ kind, text, live, target });
     const connectBtns = [s.ble !== false ? "[📡 블루투스로 연결]" : null, s.usb !== false ? "[🔌 USB로 연결]" : null]
@@ -1414,24 +1393,28 @@ function vaporMblNextStep(s) {
     const m = s.minute;
     // 문구에 인용하는 '1분 변화' = 화면의 '1분 전보다 …' 와 같은 값·같은 자릿수
     const rate = (m && m.ready && Number.isFinite(m.delta_kPa)) ? `1분에 ${vaporMblSigned(m.delta_kPa)} kPa` : null;
+    const now = rate ? `지금 ${rate}` : "1분 변화 재는 중";
+    const tm = s.tempMinute;
+    const tRate = (tm && tm.ready && Number.isFinite(tm.delta_C)) ? `1분에 ${vaporMblSigned(tm.delta_C, 1)} °C` : "1분 변화 재는 중";
     const r = s.readiness || { state: "unknown", gap_C: null };
     const pk = s.peak || null;
-    const heatingStep = Boolean(pk && pk.dir > 0);
+    // 데우는 단계 = 정점 추적기의 방향 (추적기가 없으면 tempDir — refresh 에서는 둘이 늘 같음)
+    const heatingStep = pk && pk.dir ? pk.dir > 0 : s.tempDir > 0;
 
     if (s.connecting) return st("wait", "기기 선택 창에서 기체 압력 센서(GDX-GP)를 고르세요.");
     if (s.tConnecting) return st("wait", "기기 선택 창에서 온도 센서(GDX-TMP 등)를 고르세요 (GDX-GP 는 기체 압력 센서입니다).");
     if (!s.connected && !s.supported) {
         return st("warn", "이 브라우저에서는 센서를 연결할 수 없습니다. 컴퓨터의 크롬 또는 엣지를 쓰세요.");
     }
-    // 수조 최고 온도 초과 — 온도계: 60 °C 이하 값을 입력해 두었으면 아래 '[적용]을 누르세요' 안내로
+    // 최고 온도 초과 — 온도계: 60 °C 이하 값을 입력해 두었으면 아래 '[적용]을 누르세요' 안내로
     if (T !== null && T > MAX) {
         if (sensorT) {
-            return st("warn", `수조 온도(${T} °C)가 이 실험의 최고 ${MAX} °C를 넘습니다. 찬물을 섞어 ${MAX} °C 이하로 맞추세요.`, null,
-                `수조 온도가 이 실험의 최고 ${MAX} °C를 넘습니다. 찬물을 섞어 ${MAX} °C 이하로 맞추세요.`);
+            return st("warn", `플라스크 속 물 온도(${T} °C)가 이 실험의 최고 ${MAX} °C를 넘습니다. 수조에 찬물을 섞어 ${MAX} °C 이하로 맞추세요.`, null,
+                `플라스크 속 물 온도가 이 실험의 최고 ${MAX} °C를 넘습니다. 수조에 찬물을 섞어 ${MAX} °C 이하로 맞추세요.`);
         }
         if (!(input.dirty && inputValue !== null && inputValue <= MAX)) {
-            return st("warn", `적용한 온도(${T} °C)가 수조 최고 ${MAX} °C를 넘습니다. ` +
-                `수조를 ${MAX} °C 이하로 맞추고 그 온도를 넣어 [적용]을 누르세요.`, "apply");
+            return st("warn", `적용한 온도(${T} °C)가 이 실험의 최고 ${MAX} °C를 넘습니다. ` +
+                `물을 ${MAX} °C 이하로 맞추고 그 온도를 넣어 [적용]을 누르세요.`, "apply");
         }
     }
     if (!s.connected) {
@@ -1447,37 +1430,26 @@ function vaporMblNextStep(s) {
             ? st("wait", "센서 값을 기다리는 중입니다.")
             : st("warn", "센서 값이 들어오지 않습니다. 센서 전원과 연결을 확인하세요.");
     }
-    // 온도계 칸에 넣고 아직 [적용] 전 — 확인 칸이 열려 있어도 먼저 (같은 수조를 다시 읽은 값이면 [적용]이 확인 칸에 옮겨 줌)
+    // 온도계 칸에 넣고 아직 [적용] 전 — 확인 칸이 열려 있어도 먼저 (같은 물을 다시 읽은 값이면 [적용]이 확인 칸에 옮겨 줌)
     if (!sensorT && input.dirty) {
         return inputValue !== null
             ? st("todo", `입력한 ${inputValue} °C는 아직 적용 전입니다. [적용]을 눌러야 그 온도로 계산됩니다.`, "apply",
                 "입력한 온도는 아직 적용 전입니다. [적용]을 눌러야 그 온도로 계산됩니다.")
             : st("todo", `온도는 ${VAPOR_MBL_T_MIN}–${VAPOR_MBL_T_MAX} °C 사이의 숫자로 넣고 [적용]을 누르세요.`, "apply");
     }
-    // 온도계 확인 칸 — 기록 순간의 수조 온도를 다시 읽어 넣음 (정점에서 저절로 열림, 또는 [측정점 기록]으로 엶).
+    // 온도계 확인 칸 — 기록 순간의 물 온도를 다시 읽어 넣음 (정점에서 저절로 열림, 또는 [측정점 기록]으로 엶).
     // 온도 센서가 끊긴 뒤에도 칸이 열려 있으면 이 안내가 먼저 (칸에 온도계 값을 넣는 것이 바로 그다음 할 일 — 검토 A-F8)
     if (s.confirming) {
         const head = (heatingStep && r.state === "ready") ? "압력이 더 오르지 않습니다. " : "";
         return st("todo", `${head}지금 온도계를 읽어 그 값을 넣고 [이 온도로 기록]을 누르세요.`, "confirm");
     }
     if (s.tLost) {
-        return st("warn", "온도 센서 연결이 끊겼습니다. 다시 연결하거나, 온도계로 잰 수조 온도를 '온도계 값'에 넣고 [적용]을 누르세요.", "apply");
+        return st("warn", "온도 센서 연결이 끊겼습니다. 다시 연결하거나, 온도계로 잰 물 온도를 '온도계 값'에 넣고 [적용]을 누르세요.", "apply");
     }
     if (sensorT && T === null) {
         return s.tWaitingFirst
             ? st("wait", "온도 센서 값을 기다리는 중입니다.")
             : st("warn", "온도 센서 값이 들어오지 않습니다. 온도 센서 전원과 연결을 확인하세요.");
-    }
-    if (s.noRise) {
-        return st("warn", `⚠ 측정 이상 가능: ${vaporMblNoRiseText(s.noRise)}`, null,
-            `⚠ 측정 이상 가능: ${vaporMblNoRiseText(s.noRise, { withNumber: false, withBath: !sensorT })}`);
-    }
-    // 마무리 점검 차례(측정점을 기록한 뒤 기준 때와 비슷한 온도의 물로 되돌림)에는 0 미만·1.5배 경고 대신 아래 마무리 점검 안내 —
-    // 그때의 어긋남(공기가 빠져나가 0 미만, 덜 식어 1.5배)은 [마무리 점검]이 '기준 때보다 x kPa 낮습니다 / 높습니다'로 말함
-    const cl = s.closing || null;
-    const closingNear = Boolean(s.hasBaseline && T !== null && cl && cl.near);
-    if (s.anomaly && !closingNear) {
-        return st("warn", `⚠ 측정 이상 가능: ${s.anomaly}`, null, `⚠ 측정 이상 가능: ${s.anomalyLive || s.anomaly}`);
     }
 
     // ① 기준 전 — 마개를 막은 플라스크를 실온 물(①)에 담가 압력과 물 온도가 멈추면 기록
@@ -1513,11 +1485,10 @@ function vaporMblNextStep(s) {
     }
 
     // ② 기준 뒤
-    if (T === null) return st("todo", "수조 온도를 '온도계 값'에 넣고 [적용]을 누르세요.", "apply");
-    const bathText = `${T} °C 수조`;
-    const bathLive = sensorT ? "수조" : bathText;   // 낭독 문구 — 온도 센서가 재는 수조 온도는 계속 바뀌므로 뺌
+    if (T === null) return st("todo", "물 온도를 '온도계 값'에 넣고 [적용]을 누르세요.", "apply");
+    const cl = s.closing || null;
     // 마무리 점검 (선택) — 측정점을 기록한 뒤 플라스크를 기준 때와 비슷한 온도의 물로 되돌렸을 때
-    if (closingNear) {
+    if (cl && cl.near) {
         if (cl.done) {
             return s.exported
                 ? st("done", "마무리 점검을 마쳤습니다 (결과는 아래 '마무리 점검' 줄). 측정점 CSV를 저장했습니다.")
@@ -1527,149 +1498,113 @@ function vaporMblNextStep(s) {
             return st("todo", "압력이 멈췄습니다. [마무리 점검]을 누르세요.", "closing");
         }
         const wait = "플라스크가 다 식어 압력이 멈출 때까지 기다린 뒤 [마무리 점검]을 누르세요";
-        return st("wait", `${wait} (${rate ? `지금 ${rate}` : "1분 변화 재는 중"} · ${VAPOR_MBL_CLOSING_WAIT_MIN}분쯤).`, null, `${wait}.`);
+        return st("wait", `${wait} (${now} · ${VAPOR_MBL_CLOSING_WAIT_MIN}분쯤).`, null, `${wait}.`);
     }
-    // 아직 기준 물 그대로 — 수조로 옮길 차례 (처음부터 다시 할 필요 없음)
-    if (Number.isFinite(s.T0) && Math.abs(T - s.T0) < VAPOR_MBL_SAME_T_TOL) {
-        const next = vaporMblNextBath(s.T0);
-        const where = next !== null ? `수조(약 ${next} °C)` : `더 따뜻한 수조(최고 ${MAX} °C)`;
+    const warmText = (fromT) => (fromT === null
+        ? `지금보다 따뜻한 물을 준비해 플라스크를 목까지 담그세요 (${VAPOR_MBL_WARM_HINT_C} °C 이상 권장 · ${MAX} °C 이하).`
+        : `앞 측정점(${fromT} °C)보다 따뜻한 물에 플라스크를 목까지 담그세요 (${VAPOR_MBL_NEXT_GAP_HINT_C} °C 이상 높게 권장 · ${MAX} °C 이하).`);
+    const applyTail = " 그 물 온도를 온도계로 재어 '온도계 값'에 넣고 [적용]을 누르세요.";
+    const sensorTail = " 물 온도는 온도 센서가 잽니다.";
+    // 아직 기준 물 그대로 (또는 앞 측정점 뒤 새 단계 전) — 따뜻한 물로 옮길 차례 (처음부터 다시 할 필요 없음)
+    if (!s.recordedHere && !(s.tempDir > 0) && !(s.tempDir < 0)) {
+        const lastT = Number.isFinite(s.lastT) ? s.lastT : null;
+        const head = lastT === null ? "기준 기록 완료 — 처음부터 다시 하지 않아도 됩니다. " : "";
         return sensorT
-            ? st("todo", `기준 기록 완료 — 처음부터 다시 하지 않아도 됩니다. 플라스크와 온도 센서를 ${where}로 옮겨 목까지 담그세요. ` +
-                "수조 온도는 센서가 잽니다.")
-            : st("todo", `기준 기록 완료 — 처음부터 다시 하지 않아도 됩니다. 플라스크를 ${where}에 목까지 담그고, ` +
-                "수조 온도를 '온도계 값'에 넣어 [적용]을 누르세요.", "apply");
+            ? st("todo", head + warmText(lastT) + sensorTail)
+            : st("todo", head + warmText(lastT) + applyTail, "apply");
     }
     if (s.moved) {
         const dir = s.moved === "warmer" ? "오르고" : "내려가고";
-        const tail = "수조를 옮겼다면 그 수조 온도를 '온도계 값'에 넣고 [적용]을 누르세요.";
+        const tail = "다른 물로 옮겼다면 그 물 온도를 '온도계 값'에 넣고 [적용]을 누르세요.";
         return st("todo", `센서 압력이 ${dir} 있습니다${rate ? ` (${rate})` : ""}. ${tail}`, "apply", `센서 압력이 ${dir} 있습니다. ${tail}`);
     }
     if (s.recordedHere) {
-        // 문장의 온도 = 기록한 측정점의 온도 (수조가 그 뒤 식어도 그대로)
+        // 문장의 온도 = 기록한 측정점의 온도 (물이 그 뒤 식어도 그대로)
         const Trec = (s.recorded && Number.isFinite(s.recorded.T)) ? s.recorded.T : T;
-        const next = vaporMblNextBath(Trec);
-        const head = `${Trec} °C 기록 완료 (센서 측정점 ${s.sensorPoints}개). `;
-        if (next === null) {
+        const n = s.sensorPoints || 0;
+        const head = `${Trec} °C 기록 완료 (센서 측정점 ${n}개). `;
+        const more = n < VAPOR_MBL_POINT_STEPS ? ` ln P–1/T 그래프에는 측정점 ${VAPOR_MBL_POINT_STEPS}개 이상을 권합니다.` : "";
+        const save = s.exported ? " 측정점 CSV를 저장했습니다." : " 다 쟀으면 [측정점 CSV 저장]을 누르세요.";
+        if (Trec + VAPOR_MBL_NEXT_GAP_HINT_C > MAX) {
             const opt = (cl && cl.offer)
-                ? ` 선택: 플라스크를 처음의 실온 물에 다시 담그고 ${VAPOR_MBL_CLOSING_WAIT_MIN}분쯤 뒤 [마무리 점검]을 누르면 공기가 그대로였는지 확인합니다.`
+                ? ` 선택: 플라스크를 처음의 실온 물에 다시 담그고 ${VAPOR_MBL_CLOSING_WAIT_MIN}분쯤 뒤 [마무리 점검]을 누르면 기준 때와 지금의 압력을 나란히 보여 줍니다.`
                 : "";
-            return s.exported
-                ? st("done", head + "측정점 CSV를 저장했습니다." + opt)
-                : st("done", head + "다 쟀으면 [측정점 CSV 저장]을 누르세요." + opt, "export");
+            return st("done", (head + more + save).replace(/ {2,}/g, " ").trim() + opt, s.exported ? null : "export");
         }
-        const go = `수조에 뜨거운 물을 더해 약 ${next} °C로 맞추거나 `;
         return sensorT
-            ? st("done", head + go + `플라스크와 온도 센서를 ${next} °C 수조로 옮기세요. 다 쟀으면 [측정점 CSV 저장]을 누르세요.`)
-            : st("done", head + go + `${next} °C 수조로 옮기고, 그 온도를 넣어 [적용]을 누르세요. ` +
-                "다 쟀으면 [측정점 CSV 저장]을 누르세요.", "apply");
+            ? st("done", head + warmText(Trec) + sensorTail + more + save)
+            : st("done", head + warmText(Trec) + applyTail + more + save, "apply");
     }
-    const Tf = Number.isFinite(s.T_flask) ? s.T_flask.toFixed(1) : "—";
-    // '더 오르지 않음'(stalled) — 정점·plateau(온도 센서 · 2 °C 넘게 다름)는 원인 확인 뒤 기록해도 됨.
-    // 내려가는 중(falling)·2 °C 넘게 다른데 1분 넘게 그대로는 플라스크를 이 수조에 넣었는지 먼저 (기록을 권하지 않음 — 검토 A-F3·F4)
-    const stalled = () => {
-        const text = vaporMblStallText({ T_flask: s.T_flask, T_bath: T, source: s.tSource, rule: r.rule, minute: m, gap_C: r.gap_C });
-        if (r.rule === "peak" || r.rule === "plateau") {
-            return st("todo", text, "record",
-                "압력이 더 오르지 않는데 플라스크 속 온도가 수조 온도와 2 °C 넘게 다릅니다. 가능한 원인을 확인한 뒤 [측정점 기록]을 눌러도 됩니다.");
-        }
-        if (r.rule === "falling") {
-            const head = "압력이 오르지 않고 내려가는 중";
-            if (sensorT) return st("warn", text, null, `${head}입니다. 플라스크가 온도 센서와 같은 수조에 목까지 담겨 있는지 확인하세요.`);
-            if (Number.isFinite(r.gap_C) && r.gap_C > VAPOR_MBL_PEAK_GAP_WARN_C) {
-                return st("warn", text, null,
-                    `${head}인데 플라스크 속 온도가 수조 온도보다 2 °C 넘게 낮습니다. 플라스크를 이 수조에 목까지 담갔는지 먼저 확인하세요. ` +
-                    "담갔다면 온도계 값이 실제 수조 온도와 같은지 확인하세요.");
-            }
-            if (Number.isFinite(r.gap_C) && r.gap_C < -VAPOR_MBL_PEAK_GAP_WARN_C) {
-                return st("warn", text, null,
-                    `${head}인데 플라스크 속 온도가 수조 온도보다 2 °C 넘게 높습니다. 온도계 값이 실제 수조 온도와 같은지 먼저 확인하세요.`);
-            }
-            return st("todo", text, null, `${head}입니다. 플라스크를 아직 이 수조에 담그지 않았다면 목까지 담그세요. ` +
-                "이미 몇 분 담가 둔 뒤라면 지금 온도계를 읽고 [측정점 기록]을 누르세요.");
-        }
-        if (Number.isFinite(r.gap_C) && r.gap_C > VAPOR_MBL_PEAK_GAP_WARN_C) {
-            return st("warn", text, null,
-                "압력이 1분 넘게 거의 그대로인데 플라스크 속 온도가 수조 온도보다 2 °C 넘게 낮습니다. 플라스크를 이 수조에 목까지 담갔는지 먼저 확인하세요.");
-        }
-        if (Number.isFinite(r.gap_C) && r.gap_C < -VAPOR_MBL_PEAK_GAP_WARN_C) {
-            return st("warn", text, null,
-                "압력이 1분 넘게 거의 그대로인데 플라스크 속 온도가 수조 온도보다 2 °C 넘게 높습니다. " +
-                (sensorT ? "온도 센서가 플라스크와 같은 수조에 있는지 먼저 확인하세요." : "온도계 값이 실제 수조 온도와 같은지 먼저 확인하세요."));
-        }
-        return st("todo", text, "record",
-            "압력이 1분 넘게 거의 그대로인데 플라스크 속 온도가 수조 온도와 다릅니다. 확인한 뒤 [측정점 기록]을 눌러도 됩니다.");
+    const longStep = () => {
+        const min = Math.round(VAPOR_MBL_PLATEAU_AFTER_SEC / 60);
+        const tail = "물을 계속 데우고 있다면 멈추세요. 지금 기록해도 됩니다.";
+        return st("todo", `${min}분이 지났는데 아직 오르는 중입니다${rate ? `(${rate})` : ""}. ${tail}`, "record",
+            `${min}분이 지났는데 압력이 아직 오르는 중입니다. ${tail}`);
     };
 
-    // 데우는 단계 — 압력 정점 규칙 (2단계)
-    if (heatingStep && r.state !== "unknown") {
+    // 데우는 단계
+    if (heatingStep) {
+        if (sensorT) {
+            // 온도 센서 = 플라스크 속 물 — 물 온도와 압력이 둘 다 더 오르지 않을 때 (vaporMblWaterReadiness)
+            if (r.state === "ready") {
+                return st("todo", "물 온도와 압력이 더 오르지 않습니다 — 다 데워졌습니다. [측정점 기록]을 누르세요.", "record");
+            }
+            if (pk && pk.long) return longStep();
+            if (r.state === "settling") {
+                const base = "물 온도는 더 오르지 않습니다. 압력이 더 오르지 않을 때까지 기다리세요";
+                return st("wait", `${base} (${now}).`, null, `${base}.`);
+            }
+            const base = "플라스크 속 물 온도와 압력이 더 오르지 않을 때까지 기다리세요";
+            return st("wait", `${base} (지금 ${T.toFixed(1)} °C · ${tRate}).`, null, `${base}.`);
+        }
+        // 온도계 — 압력 정점 규칙
         switch (r.state) {
             case "ready":
-                return sensorT
-                    ? st("todo", `압력이 더 오르지 않습니다 — 다 데워졌습니다 (플라스크 속 ${Tf} °C · 수조 ${T} °C). [측정점 기록]을 누르세요.`,
-                        "record", "압력이 더 오르지 않습니다 — 다 데워졌습니다. [측정점 기록]을 누르세요.")
-                    // 온도계 — 확인 칸을 [취소]로 닫은 뒤 (열려 있으면 위 confirming 문구)
-                    : st("todo", "압력이 더 오르지 않습니다 — 다 데워졌습니다. [측정점 기록]을 누르고 지금 온도계 값을 넣으세요.", "record");
-            case "stalled":
-                return stalled();
-            default: {
-                if (pk.long) {
-                    const min = Math.round(VAPOR_MBL_PLATEAU_AFTER_SEC / 60);
-                    const tail = "수조를 계속 가열하고 있다면 가열을 멈추세요. 지금 기록해도 됩니다.";
-                    return st("todo", `${min}분이 지났는데 아직 오르는 중입니다${rate ? `(${rate})` : ""}. ${tail}`, "record",
-                        `${min}분이 지났는데 압력이 아직 오르는 중입니다. ${tail}`);
+                // 확인 칸을 [취소]로 닫은 뒤 (열려 있으면 위 confirming 문구)
+                return st("todo", "압력이 더 오르지 않습니다 — 다 데워졌습니다. [측정점 기록]을 누르고 지금 온도계 값을 넣으세요.", "record");
+            case "stalled": {
+                if (r.rule === "falling") {
+                    const head = "압력이 오르지 않고 내려가는 중입니다";
+                    const tail = "플라스크를 아직 따뜻한 물에 담그지 않았다면 목까지 담그세요. " +
+                        "이미 몇 분 담가 둔 뒤라면 다 데워진 것이니, 지금 온도계를 읽고 [측정점 기록]을 누르세요.";
+                    return st("todo", `${head}${rate ? ` (${rate})` : ""}. ${tail}`, null, `${head}. ${tail}`);
                 }
-                const now = rate ? `지금 ${rate}` : "1분 변화 재는 중";
+                return st("todo", "압력이 1분 넘게 거의 그대로입니다. 플라스크가 따뜻한 물에 목까지 담겨 있으면 " +
+                    "지금 온도계를 읽고 [측정점 기록]을 누르세요.", "record");
+            }
+            case "settling":
+            case "heating": {
+                if (pk && pk.long) return longStep();
                 if (r.state === "settling") {
                     const base = "거의 다 데워졌습니다. 압력이 더 오르지 않을 때까지 기다리세요";
                     return st("wait", `${base} (${now}).`, null, `${base}.`);
                 }
-                const tail = "에 목까지 담그고 압력이 더 오르지 않을 때까지 기다리세요";
-                return st("wait", `플라스크를 ${bathText}${tail} (${now} · 보통 5–10분).`, null, `플라스크를 ${bathLive}${tail}.`);
+                const base = "플라스크를 따뜻한 물에 목까지 담그고 압력이 더 오르지 않을 때까지 기다리세요";
+                return st("wait", `${base} (적용한 물 온도 ${T} °C · ${now} · 보통 5–10분).`, null, `${base}.`);
+            }
+            default: {
+                // 판정할 수 없음 (기준 표 범위 밖 등) — 압력 일정 판정만으로 안내
+                if (s.stability !== "stable") {
+                    const base = "압력이 더 오르지 않을 때까지 기다리세요";
+                    return st("wait", `${base} (${now}).`, null, `${base}.`);
+                }
+                return st("todo", "압력이 멈췄습니다. 지금 온도계를 읽고 [측정점 기록]을 누르세요.", "record");
             }
         }
     }
 
-    // 식히는 단계·방향 모름 — 1단계 규칙 (|수조 − 플라스크 속| ≤ 0.5 °C + 압력 일정 ✓).
-    // 동사(식음/데워짐)는 단계 방향을 먼저 — 차이의 부호로 정하면 차이가 0 근처에서 '거의 다 데워졌습니다' ↔ '거의 다 식었습니다'가 번갈아 떴음
-    const cooling = s.tempDir < 0 ? true : s.tempDir > 0 ? false
-        : (r.state === "cooling" || (Number.isFinite(r.gap_C) && r.gap_C < 0));
-    switch (r.state) {
-        case "heating":
-        case "cooling": {
-            const pct = Number.isFinite(s.progress) ? `, ${Math.round(s.progress * 100)} %` : "";
-            const tail = `에 목까지 담그고 ${cooling ? "다 식을" : "다 데워질"} 때까지 기다리세요`;
-            return st("wait", `플라스크를 ${bathText}${tail} (플라스크 속 ${Tf} °C${pct}).`, null, `플라스크를 ${bathLive}${tail}.`);
-        }
-        case "settling": {
-            const head = cooling ? "거의 다 식었습니다" : "거의 다 데워졌습니다";
-            return st("wait", `${head} (플라스크 속 ${Tf} °C). '압력 일정 ✓'가 뜰 때까지 기다리세요.`, null,
-                `${head}. '압력 일정 ✓'가 뜰 때까지 기다리세요.`);
-        }
-        case "ready": {
-            if (!sensorT) {
-                // 온도계 — '수조 T °C'는 [적용]할 때 읽은 값 (그 뒤 수조가 조금 식거나 데워졌을 수 있음). 기록할 때 다시 읽은 값으로
-                // 한 번 더 따짐 (recordPoint) — 그래서 '다 식었습니다'라고 단정하지 않음 (검토 A-F5)
-                const verb = cooling ? "식었습니다" : "데워졌습니다";
-                return st("todo", `플라스크 속 온도가 적용한 수조 온도(${T} °C)까지 ${verb}. 지금 온도계를 읽어 [측정점 기록]을 누르세요.`,
-                    "record", `플라스크 속 온도가 적용한 수조 온도까지 ${verb}. 지금 온도계를 읽어 [측정점 기록]을 누르세요.`);
-            }
-            const head = cooling ? "다 식었습니다" : "다 데워졌습니다";
-            return st("todo", `${head} (플라스크 속 ${Tf} °C · 수조 ${T} °C). [측정점 기록]을 누르세요.`, "record",
-                `${head}. [측정점 기록]을 누르세요.`);
-        }
-        case "stalled":
-            return stalled();
-        default: {
-            // 플라스크 속 온도를 계산할 수 없음 (기준 표 범위 밖 등) — 압력 일정 판정만으로 안내
-            if (s.stability !== "stable") {
-                const tail = "에 담그고 센서 압력이 멈출 때까지 기다리세요";
-                return st("wait", `플라스크를 ${bathText}${tail} (${rate ? `지금 ${rate}` : "1분 변화 재는 중"}).`, null,
-                    `플라스크를 ${bathLive}${tail}.`);
-            }
-            return st("todo", `수조 온도(${T} °C)가 그대로인지 확인하고 [측정점 기록]을 누르세요.`, "record",
-                sensorT ? "수조 온도가 그대로인지 확인하고 [측정점 기록]을 누르세요." : undefined);
-        }
+    // 식히는 단계 — 물 온도(온도 센서)·압력이 멈출 때
+    if (r.state === "ready") {
+        return sensorT
+            ? st("todo", "물 온도와 압력이 멈췄습니다 — 다 식었습니다. [측정점 기록]을 누르세요.", "record")
+            : st("todo", "압력이 멈췄습니다 — 다 식었습니다. 지금 온도계를 읽고 [측정점 기록]을 누르세요.", "record");
     }
+    if (sensorT) {
+        const base = "플라스크 속 물 온도와 압력이 멈출 때까지 기다리세요";
+        return st("wait", `${base} (지금 ${T.toFixed(1)} °C · ${tRate}).`, null, `${base}.`);
+    }
+    const base = "플라스크가 다 식어 압력이 멈출 때까지 기다리세요";
+    return st("wait", `${base} (${now}).`, null, `${base}.`);
 }
 
 // 센서 표본 버퍼 — 평균값과 '압력이 일정한가' 판정 (보일 안정화 판정과 같은 앞·뒤 절반 평균 비교 + 히스테리시스)
@@ -1882,13 +1817,9 @@ function initVaporMbl(deps) {
         tError:        $("vapor-mbl-tsensor-error"),
         // 왼쪽 — 플라스크 속
         flaskNote:     $("vapor-mbl-flask-note"),
-        tFlask:        $("vapor-mbl-tflask"),
-        tFlaskNote:    $("vapor-mbl-tflask-note"),
         tBath:         $("vapor-mbl-tbath"),
         tBathSrc:      $("vapor-mbl-tbath-src"),
         heat:          $("vapor-mbl-heat"),
-        heatTrack:     $("vapor-mbl-heat-track"),
-        heatBar:       $("vapor-mbl-heat-bar"),
         heatText:      $("vapor-mbl-heat-text"),
         pbarAir:       $("vapor-mbl-pbar-air"),
         pbarVap:       $("vapor-mbl-pbar-vap"),
@@ -1906,10 +1837,6 @@ function initVaporMbl(deps) {
         baselineInfo:  $("vapor-mbl-baseline-info"),
         recordInfo:    $("vapor-mbl-record-info"),
         warn:          $("vapor-mbl-warn"),
-        // 기록 뒤 평가 (2단계) — 한 줄은 늘 보이고, 가능한 원인은 접힌 채 (먼저 스스로 따져 보게)
-        assess:        $("vapor-mbl-assess"),
-        assessCauses:  $("vapor-mbl-assess-causes"),
-        assessList:    $("vapor-mbl-assess-list"),
         // 마무리 점검 (2단계, 선택)
         closing:       $("vapor-mbl-closing"),
         btnClosing:    $("vapor-mbl-btn-closing"),
@@ -1928,7 +1855,6 @@ function initVaporMbl(deps) {
         dPvapT0:       $("vapor-mbl-detail-pvapt0"),
         dShare:        $("vapor-mbl-detail-share"),
         dSharePct:     $("vapor-mbl-detail-share-pct"),
-        dTflask:       $("vapor-mbl-detail-tflask"),
     };
     for (const [k, v] of Object.entries(dom)) {
         if (!v) {
@@ -2011,13 +1937,12 @@ function initVaporMbl(deps) {
     let dropNote = null;         // { drop_kPa } — 다음 수조로 옮기거나 기준을 다시 기록하거나 [닫기]까지 보임
     // 기록 뒤 평가 · 마무리 점검
     let lastAssessment = null;   // { idx, recordedAt, level, diff_kPa, diff_pct, band_kPa, causes, note }
-    let assessShownKey = "";
     let closing = null;          // { delta_kPa, level, T_celsius, wallMs }
     // 초점 — 숨는 버튼 대신 그 자리에 나타나는 버튼으로 (그 버튼이 아직 꺼져 있으면 켜질 때까지 잠깐 기다림)
     let pendingFocus = null;     // { el, untilMs }
 
     // 압력–시간 그래프 — 1 s 마다 최근 1 s 평균 (최근 10분) + 기준·측정점 표시
-    const graphPts = [];         // [tMs(performance.now), P_kPa, 수조 온도에서 다 데워졌을 때의 압력 kPa | null]
+    const graphPts = [];         // [tMs(performance.now), P_kPa] (2026-12-12: '다 데워졌을 때의 압력' 점선은 없앰)
     const graphMarks = [];       // { tMs, P, kind: "base" | "point", idx, recordedAt }
     let lastGraphSec = -1;
 
@@ -2399,10 +2324,11 @@ function initVaporMbl(deps) {
         appliedT = v;
         applyStartedStep = (big && !reRead) || hinted;
         if (applyStartedStep) {
-            // 새 단계 — 방향은 수조와 플라스크 속 온도로 (vaporMblStepDirection). 열려 있던 온도계 확인 칸도 닫음
+            // 새 단계 — 방향은 적용한 물 온도가 바뀐 쪽 (vaporMblStepDirection — 2026-12-12: 계산한 플라스크 속 온도는 쓰지 않음).
+            // '다른 물로 옮겼다면 … [적용]' 안내를 보고 누른 작은 변화는 그 안내의 방향. 열려 있던 온도계 확인 칸도 닫음
             // (그 칸의 물음이 낡음. 전에는 확인 칸의 옛 값이 적용 온도를 말없이 되돌려 놓았음)
             const fallback = big ? Math.sign(v - prev) : (last.moved === "warmer" ? 1 : -1);
-            startStep(performance.now(), vaporMblStepDirection({ T_bath: v, T_flask: Tf0, prevDir: tempDir, fallback }), prev);
+            startStep(performance.now(), vaporMblStepDirection({ prevT: prev, newT: v, prevDir: big ? tempDir : 0, fallback }), prev);
         } else if (confirmState) {
             // 같은 수조 — 확인 칸은 그대로 두고 '처음 N' 과 되물음만 새 값에 맞춤. 칸이 비어 있으면 방금 넣은 값을 옮겨 줌
             // (정점에서 칸이 열렸는데 커서가 '온도계 값'에 있어 거기에 지금 읽은 값을 넣고 [적용]한 경우 — 다시 넣게 하지 않음)
@@ -2580,9 +2506,8 @@ function initVaporMbl(deps) {
             return;
         }
         const pkNow = peak.state(snap.atMs);
-        const early = last.noRise ? null
-            : (vaporMblRisingAgainReason({ peak: pkNow, moved: last.moved, minute: last.minute }) ||
-               vaporMblEarlyRecordReason({ peak: pkNow, readiness: last.readiness, minute: last.minute }));
+        const early = vaporMblRisingAgainReason({ peak: pkNow, moved: last.moved, minute: last.minute }) ||
+            vaporMblEarlyRecordReason({ peak: pkNow, readiness: last.readiness, minute: last.minute });
         if (early && !askConfirm(vaporMblRecordConfirmText([early]))) return;
         openConfirm({ auto: false, earlyAcked: Boolean(early) });
         refresh();
@@ -2676,22 +2601,26 @@ function initVaporMbl(deps) {
         const P_air = vaporMblAirPressure(baseline, T);
         const P_vap = P_total - P_air;
         const Pref = interp(table, T);
+        // 센서 압력으로 계산한 플라스크 속 온도 — 화면·확인 창에는 쓰지 않음 (CSV 센서_플라스크추정온도_C·AI 튜터 맥락의 평가에만)
         const T_flask = vaporMblInferFlaskTemperature(baseline, P_total, table);
         const stable = st.state === "stable";
         const minute = vaporMblMinuteChange(history, snap.atMs);
         const pk = peak.state(snap.atMs);
         const heatingStep = pk.dir > 0;
-        const noRise = vaporMblCheckNoRise({
-            baseline, T_celsius: T, P_total_kPa: P_total, Pref_kPa: Pref, stable, T_flask_celsius: T_flask,
-        });
-        const readiness = vaporMblReadiness({
-            T_bath: T, T_flask, stable, minute, peak: pk, source: tempSource, sinceSec: pk.sinceSec, bathChanging: last.bathChanging,
-        });
-        // 데우는 단계 — 정점 전에 기록하려 함 ('거의 오르지 않음' 진단이 있으면 그 문장이 설명하므로 뺌).
-        // again = 정점·기록 뒤 다시 오르는 중 (더 따뜻한 수조로 옮기고 [적용]을 잊음 — 추적기는 앞 수조의 정점을 쥐고 있음)
-        const again = (heatingStep && !noRise) ? vaporMblRisingAgainReason({ peak: pk, moved: last.moved, minute }) : null;
-        const early = again || ((heatingStep && !noRise) ? vaporMblEarlyRecordReason({ peak: pk, readiness, minute }) : null);
-        const peakDone = heatingStep && !again && (pk.peaked || pk.plateau || pk.long);
+        const sensorT = tempSource === "sensor";
+        const readiness = sensorT
+            ? vaporMblWaterReadiness({ T_water: T, tempMinute: last.tempMinute, minute, peak: pk })
+            : vaporMblManualReadiness({
+                T_bath: T, T_flask, stable, minute, peak: pk, source: tempSource, sinceSec: pk.sinceSec, bathChanging: last.bathChanging,
+            });
+        // 데우는 단계 — 다 데워지기 전에 기록하려 함 (확인 창은 절차만 말함 — 값이 어떻게 나올지는 말하지 않음, 2026-12-12).
+        // again = 온도계 — 정점·기록 뒤 다시 오르는 중 (더 따뜻한 물로 옮기고 [적용]을 잊음 — 추적기는 앞 단계의 정점을 쥐고 있음)
+        const again = (heatingStep && !sensorT) ? vaporMblRisingAgainReason({ peak: pk, moved: last.moved, minute }) : null;
+        const early = sensorT
+            ? (heatingStep ? vaporMblWaterEarlyReason({ readiness, tempMinute: last.tempMinute, minute }) : null)
+            : (again || (heatingStep ? vaporMblEarlyRecordReason({ peak: pk, readiness, minute }) : null));
+        const peakDone = heatingStep && !early &&
+            (sensorT ? (readiness.state === "ready" || Boolean(readiness.long)) : (pk.peaked || pk.plateau || pk.long));
         // 확인할 이유를 모아 확인 창 하나로. 기록하는 값은 기록 순간 그대로.
         const reasons = [];
         if (Math.abs(T - baseline.T0_celsius) < VAPOR_MBL_SAME_T_TOL) {
@@ -2702,25 +2631,9 @@ function initVaporMbl(deps) {
                 "이 온도의 증기 압력은 보정식상 기준 표 값에 기준 때와 달라진 센서 압력만큼 더해진 값이라, 증기 압력을 잰 값으로 보기 어렵습니다." +
                 (closingOn ? " 공기 양이 그대로였는지 보려는 것이라면 [마무리 점검]을 누르세요." : ""));
         }
-        // '압력이 아직 일정하지 않음' — 데우는 단계에서 정점에 닿았으면(안내대로 기록하는 것) 묻지 않고, 정점 전이면 아래 이유가 대신함
+        // '압력이 아직 일정하지 않음' — 데우는 단계에서 다 데워졌으면(안내대로 기록하는 것) 묻지 않고, 그 전이면 아래 이유가 대신함
         if (!peakDone && !early) reasons.push(vaporMblUnstableReason(st));
         if (early && !earlyAcked) reasons.push(early);
-        // 식히는 단계·방향 모름 (1단계 규칙) — 아직 다 식지(데워지지) 않음
-        const onTheWay = !heatingStep && !noRise && (readiness.state === "heating" || readiness.state === "cooling");
-        // 압력이 오르지 않았는데 플라스크 속 온도가 기록할 온도와 2 °C 넘게 다름 — 이 수조에 담그지 않았을 수 있음 (검토 A-F4)
-        const notIn = noRise ? null : vaporMblNotImmersedReason({ readiness, T_flask, T_bath: T });
-        if (notIn) reasons.push(notIn);
-        if (onTheWay) {
-            const warmer = readiness.gap_C > 0;
-            reasons.push(`플라스크 속 온도(${T_flask.toFixed(1)} °C)가 아직 수조(${T} °C)보다 ` +
-                `${Math.abs(readiness.gap_C).toFixed(1)} °C ${warmer ? "낮습니다" : "높습니다"}. ` +
-                `다 ${warmer ? "데워진" : "식은"} 뒤 기록해야 정확합니다.`);
-        }
-        // 측정 이상(0 미만·1.5배) — 화면과 같게, 플라스크가 수조 온도로 가는 중이면 묻지 않음 (데우는 중의 음수는 정상 — 위 문장이 설명).
-        const anomaly = (noRise || onTheWay || early || notIn) ? null : vaporMblCheckPvap(P_vap, Pref,
-            Number.isFinite(T_flask) ? { T_flask, T_bath: T, source: tempSource } : undefined);
-        if (noRise) reasons.push(`⚠ 측정 이상 가능: ${vaporMblNoRiseText(noRise)} (지금 보정값 ${vaporMblNum(P_vap)} kPa)`);
-        else if (anomaly) reasons.push(`⚠ 측정 이상 가능: ${anomaly} (지금 보정값 ${vaporMblNum(P_vap)} kPa)`);
         const confirmText = vaporMblRecordConfirmText(reasons);
         if (confirmText && !askConfirm(confirmText)) return false;
         // 다시 오르는 중에 그래도 기록 — 이 측정점은 새로 데우는 단계의 것 (앞 수조의 정점·'기록함'을 이어 쓰지 않음)
@@ -2771,7 +2684,6 @@ function initVaporMbl(deps) {
         peak.markRecorded(now);
         graphMarks.push({ tMs: snap.atMs, P: P_total, kind: "point", idx: idx ?? null, recordedAt: snap.wallMs });
         lastAssessment = assess ? { idx: idx ?? null, recordedAt: snap.wallMs, ...assess } : null;
-        dom.assessCauses.open = false;   // 새 측정점마다 '가능한 원인'은 다시 접음
         logEvent(`측정점기록(#${idx ?? "?"})`);
         setError("");
         // 마지막 기록 글 '측정점 #n 기록: …' 은 refresh 가 표(getSensorPoints)에서 다시 계산 — 표가 없으면 여기서 한 번 씀
@@ -2912,7 +2824,7 @@ function initVaporMbl(deps) {
         return bar.legend;
     }
 
-    // 압력–시간 그래프 (최근 10분) — 실선 = 센서 압력(1 s 평균), 점선 = 수조 온도에서 다 데워졌을 때의 압력 (① 기준 뒤), ◆ 기준 · ● 측정점
+    // 압력–시간 그래프 (최근 10분) — 실선 = 센서 압력(1 s 평균), ◆ 기준 · ● 측정점 (2026-12-12: '다 데워졌을 때의 압력' 점선은 없앰)
     function drawGraph(now) {
         const fit = vaporMblFitCanvas(dom.graphCanvas);
         if (!fit) return;
@@ -2954,9 +2866,8 @@ function initVaporMbl(deps) {
         }
         let lo = Infinity, hi = -Infinity;
         for (const p of pts) {
-            for (const v of [p[1], p[2]]) {
-                if (Number.isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
-            }
+            const v = p[1];
+            if (Number.isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
         }
         for (const m of marks) { lo = Math.min(lo, m.P); hi = Math.max(hi, m.P); }
         if (!(hi >= lo)) {
@@ -3012,7 +2923,6 @@ function initVaporMbl(deps) {
             ctx.stroke();
             ctx.restore();
         };
-        series(2, "#64748b", [6, 4], 1.5);
         series(1, "#1d4ed8", [], 2);
         for (const m of marks) {
             const x = mapX(m.tMs);
@@ -3039,85 +2949,7 @@ function initVaporMbl(deps) {
         lastStab = live ? buffer.stability(now) : { state: "empty", drift: null, remainingSec: VAPOR_MBL_STABLE_WINDOW_SEC };
         const tLive = tempLive();
 
-        // ── 온도 센서: 수조를 옮겼는가 — 30 s 안에 3 °C 이상 (5 s 평균끼리). 같은 수조가 몇 분에 걸쳐 식는 것은 옮김이 아님 ──
-        const bath0 = bathNow(now);
-        let jump = null;
-        if (bath0.source === "sensor" && bath0.T !== null) {
-            if (tPrevBathT !== undefined) {
-                // 온도 센서를 막 연결함 — 그 전의 수조 온도(온도계 값)와 3 °C 이상 다르면 수조를 옮긴 것
-                const prev = tPrevBathT;
-                tPrevBathT = undefined;
-                if (baseline && Number.isFinite(prev) && Math.abs(bath0.T - prev) >= VAPOR_MBL_MOVE_JUMP_C) {
-                    startStep(now, vaporMblStepDirection({
-                        T_bath: bath0.T, T_flask: flaskTemperature(), prevDir: tempDir, fallback: Math.sign(bath0.T - prev),
-                    }), prev);
-                    tJumpFromMs = now;
-                    tDriftFromMs = now;
-                }
-            }
-            jump = vaporMblBathJump(tBuffer, now, tJumpFromMs);
-            if (jump && jump.moved) {
-                // 방향은 수조와 플라스크 속 온도로 — 넘친 수조에 찬물을 섞어 3 °C 내려도 플라스크가 더 차면 여전히 데우는 단계
-                startStep(now, vaporMblStepDirection({
-                    T_bath: jump.to_C, T_flask: flaskTemperature(), prevDir: tempDir, fallback: Math.sign(jump.delta_C),
-                }), r1(jump.from_C));
-                tJumpFromMs = now;
-                tDriftFromMs = now;
-            }
-        }
-        const d = getDisplay();
-        const T = d.T_celsius;
-        const sensorT = d.T_source === "sensor";
-        const Tf = d.T_flask_celsius;
-        const minute = live ? vaporMblMinuteChange(history, now) : null;
-        const bathDrift = (sensorT && tLive)
-            ? vaporMblBathDrift(tBuffer.samples.filter((smp) => smp[0] >= tDriftFromMs), now) : null;
-        const driftNote = sensorT ? vaporMblBathDriftNote({ drift: bathDrift, hasBaseline: Boolean(baseline) }) : null;
-        // 수조 온도가 변하는 중 (막 옮김 · 오르는 중) — 그동안은 '1분 넘게 그대로'(stalled)로 가지 않음. 저절로 천천히 식는 것은 아님
-        const bathChanging = sensorT && (Boolean(jump && (jump.moved || jump.unsettled)) ||
-            (Number.isFinite(bathDrift) && bathDrift > VAPOR_MBL_BATH_DRIFT_C_PER_MIN));
-
-        // ── 압력 정점 추적 (데우는 단계의 '다 데워짐') — 60 s 기울기, 창 전체가 수조를 옮긴 뒤일 때만 ──
-        const slope = live ? vaporMblSlopePerMin(history, now, VAPOR_MBL_PEAK_WINDOW_SEC, slopeFromMs) : null;
-        const gapNow = (T !== null && Number.isFinite(Tf)) ? r1(r1(T) - r1(Tf)) : null;
-        let pk = (baseline && live) ? peak.update({ nowMs: now, slope, gap_C: gapNow }) : peak.state(now);
-        // 기록·정점 뒤 다시 오름 = 같은 수조를 다시 데움 / 더 따뜻한 수조로 옮김 — 온도 센서 모드는 새 단계로 다시 시작 ('기록함'도 풂).
-        // 온도계 모드는 다시 시작하지 않음: 적용한 수조 온도가 아직 옛 값이라, 새 단계로 치면 '플라스크를 (앞 수조 온도) 수조에 담그고
-        // 기다리세요'처럼 틀린 수조를 말했고, 같은 수조에서 조금만 올라도 같은 온도로 다시 기록하게 했음 (2026-12-11 비교 점검 — 같은 날
-        // 온도계에도 넓혔다가 되돌림). 대신 아래 moved 안내('수조를 옮겼다면 그 수조 온도를 … [적용]')와 데우기 막대의 '압력이 다시 오르는 중'이
-        // 뜨고, [적용]하면 새 단계, [측정점 기록]을 그대로 누르면 '다시 오르는 중' 질문 뒤 새 단계로 기록함 (recordPoint).
-        if (pk.reheating && baseline && live && sensorT) {
-            startStep(now, 1, Tf, { reheat: true });
-            pk = peak.state(now);
-        }
-        const heatingStep = pk.dir > 0;
-        const stableNow = live && lastStab.state === "stable";
-        // 압력이 거의 오르지 않음 (담그지 않음·밸브·새는 곳) — 압력이 일정할 때만. 이때는 '데워지는 중'으로 보이지 않게
-        const steady = Boolean(baseline && stableNow);
-        const noRise = steady ? vaporMblCheckNoRise({
-            baseline, T_celsius: T, P_total_kPa: d.P_total_kPa, Pref_kPa: d.Pref_kPa, stable: true, T_flask_celsius: Tf,
-        }) : null;
-        const readiness = (baseline && live)
-            ? vaporMblReadiness({
-                T_bath: T, T_flask: Tf, stable: stableNow, minute, peak: pk, source: d.T_source,
-                sinceSec: pk.sinceSec, bathChanging,
-            })
-            : { state: "unknown", gap_C: null };
-        if (readiness.state === "ready") reached = true;
-        if (readiness.state === "ready" && !readyLogged && baseline && live) {
-            readyLogged = true;
-            logEvent(heatingStep ? "다데워짐" : tempDir < 0 ? "다식음" : "압력멈춤");
-        }
-        const progress = (baseline && live)
-            ? vaporMblHeatingProgress({ T_from: heatFromT, T_flask: Tf, T_bath: T }) : null;
-        const inProgress = !noRise && ["heating", "cooling", "settling"].includes(readiness.state);
-
-        // 입자 시뮬레이션이 따라갈 온도 — 기준 뒤 = 플라스크 속 온도 (계산할 수 없으면 마지막 값), 기준 전 = 수조 온도
-        const simT = baseline ? (Number.isFinite(Tf) ? Tf : (lastSimT ?? T)) : T;
-        if (Number.isFinite(simT)) lastSimT = simT;
-        d.simT_celsius = lastSimT;
-
-        // ── 표의 센서 측정점 — 마지막 기록 글·'이 수조에서 기록함'·평가 줄을 표와 맞춤 ──
+        // ── 표의 센서 측정점 — 마지막 기록 글·'이 단계에서 기록함'·새 단계의 기준점(앞 측정점)을 표와 맞춤 ──
         const sensorPts = typeof deps.getSensorPoints === "function" ? (deps.getSensorPoints() || []) : null;
         const summary = sensorPts ? vaporMblRecordSummary(sensorPts, baseline, { rebased: baselineCount > 1 }) : null;
         const mine = (sensorPts && baseline) ? sensorPts.filter((p) => p && p.sensor &&
@@ -3125,10 +2957,83 @@ function initVaporMbl(deps) {
         const inTable = (x) => !sensorPts || mine.some((p) => p.idx === x.idx && p.recordedAt === x.recordedAt);
         if (recordedStep && !inTable(recordedStep)) recordedStep = null;   // 그 측정점을 표에서 지움 → '기록함'도 풂
         if (lastAssessment && !inTable(lastAssessment)) lastAssessment = null;
+        const T0 = baseline ? baseline.T0_celsius : null;
+        const lastPt = mine.length ? mine[mine.length - 1] : (recordedStep && !sensorPts ? recordedStep : null);
+        const lastPtT = lastPt && Number.isFinite(Number(lastPt.T)) ? Number(lastPt.T) : null;
+
+        // ── 온도 센서(플라스크 속 물, 2026-12-12): 새 단계 — 물 온도가 앞 측정점(없으면 T₀)보다 3 °C 이상 높아짐 등 (vaporMblWaterStep).
+        //    방향은 잰 물 온도로만 (센서 압력으로 계산한 플라스크 속 온도는 쓰지 않음) ──
+        const bath0 = bathNow(now);
+        let jump = null;
+        if (bath0.source === "sensor" && bath0.T !== null) {
+            if (tPrevBathT !== undefined) {
+                // 온도 센서를 막 연결함 — 그 전의 물 온도(온도계 값)와 3 °C 이상 다르면 다른 물로 옮긴 것
+                const prev = tPrevBathT;
+                tPrevBathT = undefined;
+                if (baseline && Number.isFinite(prev) && Math.abs(bath0.T - prev) >= VAPOR_MBL_MOVE_JUMP_C) {
+                    startStep(now, Math.sign(bath0.T - prev), prev);
+                    tJumpFromMs = now;
+                    tDriftFromMs = now;
+                }
+            }
+            jump = vaporMblBathJump(tBuffer, now, tJumpFromMs);
+            if (baseline) {
+                const refT = lastPtT !== null ? lastPtT : T0;
+                const dirNew = vaporMblWaterStep({ T: bath0.T, refT, T0, dir: tempDir, recordedHere: Boolean(recordedStep), jump });
+                if (dirNew) {
+                    startStep(now, dirNew, refT);
+                    tJumpFromMs = now;
+                    tDriftFromMs = now;
+                }
+            }
+        }
         const recordedHere = Boolean(recordedStep);
         const exported = typeof deps.isExported === "function" ? Boolean(deps.isExported()) : false;
+        const d = getDisplay();
+        const T = d.T_celsius;
+        const sensorT = d.T_source === "sensor";
+        // 센서 압력으로 계산한 플라스크 속 온도 — 화면에는 보이지 않음 (온도계 모드의 판정 일부·CSV·AI 튜터 맥락에만, 2026-12-12)
+        const Tf = d.T_flask_celsius;
+        const minute = live ? vaporMblMinuteChange(history, now) : null;
+        const tempMinute = (sensorT && tLive) ? vaporMblTempMinute(tBuffer, now) : null;
+        const bathDrift = (sensorT && tLive)
+            ? vaporMblBathDrift(tBuffer.samples.filter((smp) => smp[0] >= tDriftFromMs), now) : null;
+        const driftNote = sensorT ? vaporMblBathDriftNote({ drift: bathDrift, hasBaseline: Boolean(baseline) }) : null;
+        // 물 온도가 변하는 중 (막 옮김 · 오르는 중) — 온도계 모드의 판정(vaporMblReadiness)에만 넘김 (온도 센서 모드는 물 온도 1분 변화로 판정)
+        const bathChanging = sensorT && (Boolean(jump && (jump.moved || jump.unsettled)) ||
+            (Number.isFinite(bathDrift) && bathDrift > VAPOR_MBL_BATH_DRIFT_C_PER_MIN));
 
-        // 온도계 — [적용] 없이 수조를 옮긴 것 같은가 (온도 센서는 수조를 직접 잼)
+        // ── 압력 정점 추적 — 60 s 기울기, 창 전체가 단계를 시작한 뒤일 때만. 온도계 모드만 플라스크 속 온도(계산)로 '오른 적 있음'을 거듦 ──
+        const slope = live ? vaporMblSlopePerMin(history, now, VAPOR_MBL_PEAK_WINDOW_SEC, slopeFromMs) : null;
+        const gapNow = (!sensorT && T !== null && Number.isFinite(Tf)) ? r1(r1(T) - r1(Tf)) : null;
+        const pk = (baseline && live) ? peak.update({ nowMs: now, slope, gap_C: gapNow }) : peak.state(now);
+        const heatingStep = pk.dir > 0;
+        const stableNow = live && lastStab.state === "stable";
+        // '압력이 거의 오르지 않음' — 화면에는 보이지 않음 (센서 기록 CSV 의 상태 칸·AI 튜터 맥락에만, 2026-12-12)
+        const steady = Boolean(baseline && stableNow);
+        const noRise = steady ? vaporMblCheckNoRise({
+            baseline, T_celsius: T, P_total_kPa: d.P_total_kPa, Pref_kPa: d.Pref_kPa, stable: true, T_flask_celsius: Tf,
+        }) : null;
+        const readiness = (baseline && live)
+            ? (sensorT
+                ? vaporMblWaterReadiness({ T_water: T, tempMinute, minute, peak: pk })
+                : vaporMblManualReadiness({
+                    T_bath: T, T_flask: Tf, stable: stableNow, minute, peak: pk, source: "manual",
+                    sinceSec: pk.sinceSec, bathChanging,
+                }))
+            : { state: "unknown", gap_C: null };
+        if (readiness.state === "ready") reached = true;
+        if (readiness.state === "ready" && !readyLogged && baseline && live) {
+            readyLogged = true;
+            logEvent(heatingStep ? "다데워짐" : tempDir < 0 ? "다식음" : "압력멈춤");
+        }
+
+        // 입자 시뮬레이션이 따라갈 온도 — 물 온도 (온도 센서: 잰 플라스크 속 물 온도, 온도계: 적용한 물 온도). 값이 끊기면 마지막 값
+        const simT = T !== null ? T : lastSimT;
+        if (Number.isFinite(simT)) lastSimT = simT;
+        d.simT_celsius = lastSimT;
+
+        // 온도계 — [적용] 없이 다른 물로 옮긴 것 같은가 (온도 센서는 물 온도를 직접 잼)
         const afterPeak = heatingStep && (pk.peaked || pk.plateau || pk.recorded);
         const moved = (!sensorT && baseline && live)
             ? vaporMblBathMoved({ T_bath: T, T_flask: Tf, minute, reached, afterPeak, reheating: pk.reheating,
@@ -3137,7 +3042,7 @@ function initVaporMbl(deps) {
         // ── 온도계 확인 칸: 정점에서 저절로 엶 / 저절로 연 칸은 압력이 다시 변하면 닫음 ──
         if (confirmState && confirmState.auto && moved && dom.confirmT.value.trim() === "") closeConfirm();
         if (!tConnected && baseline && live && !confirmState && !recordedHere && !autoConfirmCancelled &&
-            heatingStep && readiness.state === "ready" && !noRise && !moved && T !== null && !isTInputDirty()) {
+            heatingStep && readiness.state === "ready" && !moved && T !== null && !isTInputDirty()) {
             openConfirm({ auto: true });
             // 초점은 비어 있거나 센서 패널 안(글 쓰는 칸이 아닌 곳)에 있을 때만 옮김 — AI 튜터 입력칸 등에 글을 쓰는 중이면 그대로
             const act = document.activeElement;
@@ -3148,14 +3053,13 @@ function initVaporMbl(deps) {
 
         // 마무리 점검 차례인가 — 측정점을 기록한 뒤 플라스크를 기준 때와 비슷한 온도의 물로 되돌림
         // ('지금 할 일'·증기 압력 칸·AI 튜터 맥락이 같은 값을 씀)
-        const T0 = baseline ? baseline.T0_celsius : null;
         const nearT0 = Boolean(baseline) && T !== null && Math.abs(T - T0) <= VAPOR_MBL_CLOSING_NEAR_C;
         const closingNear = Boolean(baseline) && mine.length > 0 && nearT0 && tempDir < 0;
         const view = vaporMblPvapView({
-            hasBaseline: Boolean(baseline), live, readiness, noRise, source: d.T_source, heatingStep, recordedHere,
-            flaskKnown: Number.isFinite(Tf), bathKnown: T !== null, P_vap_kPa: d.P_vap_kPa, tempDir, closingNear,
+            hasBaseline: Boolean(baseline), live, readiness, source: d.T_source, heatingStep, recordedHere,
+            bathKnown: T !== null, P_vap_kPa: d.P_vap_kPa, tempDir, closingNear,
         });
-        last = { readiness, noRise, minute, moved, bathChanging, slope, view, closingNear };
+        last = { readiness, noRise, minute, tempMinute, moved, bathChanging, slope, view, closingNear };
 
         // ── 기기 상태 ──
         if (connected) {
@@ -3203,39 +3107,31 @@ function initVaporMbl(deps) {
         }
         dom.tApplied.dataset.state = (appliedT !== null && appliedT > VAPOR_MBL_BATH_MAX_C) ? "warn" : "";
 
-        // ── 왼쪽: 플라스크 속 온도·수조 온도·데우기 막대·압력 막대 ──
+        // ── 왼쪽: 물 온도·데우기 줄·압력 막대 (2026-12-12 — 센서 압력으로 계산한 플라스크 속 온도는 화면에 보이지 않음) ──
         dom.flaskNote.hidden = !Number.isFinite(lastSimT);
         setText(dom.flaskNote, !Number.isFinite(lastSimT)
             ? ""
-            : baseline
-            ? "입자는 센서 압력으로 계산한 플라스크 속 온도를 따라 움직입니다."
-            : "입자는 지금 수조 온도를 따라 움직입니다. ① 기준을 기록하면 센서 압력으로 계산한 플라스크 속 온도를 따라갑니다.");
-        // 온도계 확인 칸이 열려 있는 동안은 플라스크 속 온도(계산값)를 가림 — 그 숫자를 '지금 온도계 값'에 넣으면
-        // 증기 압력이 늘 기준 표 값과 같게 나오므로 (입자 그림·압력 막대·교사용 세부값은 그대로)
-        const hideFlask = confirming && !tConnected;
-        setText(dom.tFlask, hideFlask ? "—" : Number.isFinite(Tf) ? Tf.toFixed(1) : "—");
-        setText(dom.tFlaskNote, hideFlask ? "(온도계 값을 넣는 동안 가림)"
-            : baseline ? "(센서 압력으로 계산한 추정값)" : "(① 기준을 기록하면 센서 압력으로 계산)");
+            : sensorT
+            ? "입자는 온도 센서가 잰 플라스크 속 물 온도를 따라 움직입니다."
+            : "입자는 적용한 물 온도(온도계)를 따라 움직입니다.");
         setText(dom.tBath, T === null ? "—" : sensorT ? T.toFixed(1) : String(T));
-        setText(dom.tBathSrc, T === null ? "" : sensorT ? "(온도 센서)" : "(온도계)");
-        const showHeat = progress !== null && Number.isFinite(Tf) && T !== null;
+        setText(dom.tBathSrc, T === null ? "" : sensorT ? "(온도 센서 · 플라스크 속 물)" : "(온도계 · 적용한 값)");
+        const showHeat = Boolean(baseline && live && T !== null && (tempDir !== 0 || recordedHere) && readiness.state !== "unknown");
         dom.heat.hidden = !showHeat;
         if (showHeat) {
             const hv = vaporMblHeatView({
-                readiness, heatingStep, noRise, T_flask: Tf, T_bath: T, progress, tempDir, hideFlask,
+                readiness, heatingStep, tempDir, source: d.T_source,
                 risingAgain: !sensorT && afterPeak && (Boolean(pk.reheating) || moved === "warmer"),
             });
-            dom.heatBar.style.width = `${hv.pct}%`;
-            dom.heatTrack.setAttribute("aria-valuenow", String(hv.pct));
             dom.heat.dataset.state = hv.state;
             setText(dom.heatText, hv.text);
         }
         last.barText = renderPressureBar(d, T, view);
 
         // ── 핵심 값 ──
-        // 센서 압력 — 기준 뒤에도 늘 표시하고 기준보다 얼마나 올랐는지·올라야 하는지 함께 (담그지 않음·새는 곳·닫힌 밸브가 한눈에)
+        // 센서 압력 — 기준 뒤에도 늘 표시하고 기준보다 얼마나 올랐는지 함께 (올라야 할 양은 쓰지 않음 — 2026-12-12)
         setText(dom.ptotal, fmt(d.P_total_kPa));
-        const riseText = (baseline && live) ? vaporMblRiseText(baseline, T, d.P_total_kPa, d.Pref_kPa) : "";
+        const riseText = (baseline && live) ? vaporMblRiseText(baseline, T, d.P_total_kPa) : "";
         last.riseText = riseText;
         setText(dom.ptotalRise, riseText ? `· ${riseText}` : "");
         setText(dom.btnBaseline, baseline ? "기준 다시 기록" : "① 실온 기준 기록");
@@ -3247,8 +3143,8 @@ function initVaporMbl(deps) {
               ` (${new Date(baseline.recordedAt).toLocaleTimeString("ko-KR")})`
             : "마개를 막은 플라스크를 실온 물에 담가 압력이 멈추면 그때의 물 온도와 압력을 기준으로 기록합니다.");
         // 증기 압력 (측정) — 화면의 증기 압력 숫자는 한 번에 하나 (vaporMblPvapView):
-        //   데워지는·식는 중에는 '—' (수조 온도로 계산한 값은 그동안 뜻이 없음 — 막대는 플라스크 속 온도로 나눈 추정),
-        //   온도계 모드에서 기록한 뒤에는 기록한 값, 그 밖에는 지금 값. 다 데워졌으면 이론값과의 차이 한 줄.
+        //   데워지는·식는 중에는 '—' (물 온도로 계산한 값은 그동안 뜻이 없음 — 막대는 나누지 않은 센서 압력),
+        //   온도계 모드에서 기록한 뒤에는 기록한 값, 그 밖에는 지금 값. 이론값과의 차이는 쓰지 않음 (2026-12-12 — AI 튜터 맥락에만).
         let pvapText = fmt(d.P_vap_kPa);
         let pvapNote = "";
         let pvapDim = false;
@@ -3262,10 +3158,6 @@ function initVaporMbl(deps) {
             if (readiness.state === "unknown" && lastStab.state !== "stable") {
                 pvapDim = true;
                 pvapNote = "일정해지는 중…";
-            } else if (readiness.state === "ready" && !noRise && !recordedHere &&
-                Number.isFinite(d.P_vap_kPa) && Number.isFinite(d.Pref_kPa) && d.Pref_kPa > 0) {
-                const diff = d.P_vap_kPa - d.Pref_kPa;
-                pvapNote = `이론값과의 차이 ${vaporMblDiffText(diff, diff / d.Pref_kPa * 100)}`;
             }
         }
         setText(dom.pvap, pvapText);
@@ -3274,16 +3166,8 @@ function initVaporMbl(deps) {
         setText(dom.theory, fmt(d.Pref_kPa));
         dom.btnRecord.disabled = !live || !baseline || (now - lastRecordMs < VAPOR_MBL_RECORD_COOLDOWN_MS);
 
-        // 측정 이상 — 압력이 일정하고 증기 압력 숫자가 지금 값으로 보일 때만 (데우는 중의 음수는 정상).
-        // '압력이 거의 오르지 않음'(noRise — 위에서 계산)을 먼저 보고, 아니면 0 미만·1.5배. 경고 문장은 '지금 할 일' 줄에.
-        // 온도계 모드에서 플라스크 속 온도를 몰라(기준 표 범위 밖) 숫자를 가렸을 때도 판정은 함 — 가린 숫자 대신 '지금 할 일'이
-        // 원인을 알려 줌 (2026-12-11 비교 점검 s12: 적용한 온도보다 훨씬 뜨거운 수조인데 '1.5배' 경고 대신 기록을 권했음)
-        const unknownFlask = view.number === "hidden" && !sensorT && !Number.isFinite(Tf) && !closingNear;
-        const anomalyOpts = Number.isFinite(Tf) && T !== null ? { T_flask: Tf, T_bath: T, source: d.T_source } : undefined;
-        const anomaly = (steady && !noRise && !inProgress && (view.number === "live" || unknownFlask))
-            ? vaporMblCheckPvap(d.P_vap_kPa, d.Pref_kPa, anomalyOpts) : null;
-        const anomalyLive = anomaly ? vaporMblCheckPvap(d.P_vap_kPa, d.Pref_kPa, { ...(anomalyOpts || {}), withNumber: false }) : null;
-        // #vapor-mbl-warn (role=status) — 온도 센서의 수조 온도가 변하는 중. 숫자는 넣지 않음 (빠르기는 온도 센서 값 옆에)
+        // 측정 이상(0 미만·1.5배·'거의 오르지 않음')은 화면에 보이지 않음 (2026-12-12 — 잰 값은 잰 그대로. 이론과의 비교는 AI 튜터에게)
+        // #vapor-mbl-warn (role=status) — 기준 전 온도 센서의 물 온도가 변하는 중. 숫자는 넣지 않음 (빠르기는 온도 센서 값 옆에)
         setText(dom.warn, driftNote ? driftNote.text : "");
         dom.warn.dataset.kind = driftNote ? "warn" : "";
 
@@ -3291,10 +3175,11 @@ function initVaporMbl(deps) {
         overPressure = live ? vaporMblOverPressure({ baseline, P_total_kPa: d.P_total_kPa, prev: overPressure }) : false;
         const aboveTable = Boolean(baseline) && live && !Number.isFinite(Tf) &&
             vaporMblFlaskAboveTable(baseline, d.P_total_kPa, deps.getTable(), interp);
-        flaskHot = live ? vaporMblFlaskHot({ T_flask: Tf, prev: flaskHot, aboveTable }) : false;
+        // 온도 센서 = 잰 플라스크 속 물 온도로, 온도계 = 센서 압력으로 계산한 온도로 (그 숫자는 화면에 쓰지 않음)
+        flaskHot = live ? vaporMblFlaskHot({ T_flask: sensorT ? T : Tf, prev: flaskHot, aboveTable: !sensorT && aboveTable }) : false;
         if (overPressure && dom.notePressure.hidden) logEvent("과압안내");
         setText(dom.notePressure, overPressure ? vaporMblOverPressureText() : "");
-        setText(dom.noteHot, flaskHot ? vaporMblFlaskHotText() : "");
+        setText(dom.noteHot, flaskHot ? vaporMblFlaskHotText(d.T_source) : "");
         setHidden(dom.notePressure, !overPressure);
         setHidden(dom.noteHot, !flaskHot);
         if (!baseline) dropNote = null;
@@ -3318,29 +3203,13 @@ function initVaporMbl(deps) {
 
         // 마지막 기록 글 — 표의 센서 측정점에서 다시 계산 (기준을 다시 기록·[측정점 초기화]·행 삭제 뒤 지난 글이 남지 않게)
         if (summary) setText(dom.recordInfo, summary.text);
-        // 기록 뒤 평가 — 한 줄은 늘 보임, 가능한 원인은 접힌 채 (범위 안이면 원인 칸 없음). 새 측정점마다 다시 접음 (recordPoint)
-        const a = lastAssessment;
-        setText(dom.assess, a ? vaporMblAssessText(a) : "");
-        dom.assess.dataset.level = a ? a.level : "";
-        const causes = (a && a.level !== "ok") ? [a.note, ...a.causes].filter(Boolean) : [];
-        setHidden(dom.assessCauses, causes.length === 0);
-        const assessKey = a ? `${a.idx}|${a.recordedAt}|${causes.length}` : "";
-        if (assessKey !== assessShownKey) {
-            assessShownKey = assessKey;
-            dom.assessList.textContent = "";
-            for (const c of causes) {
-                const li = document.createElement("li");
-                li.textContent = c;
-                dom.assessList.appendChild(li);
-            }
-        }
+        // 기록 뒤 평가(흔한 범위 안/밖·가능한 원인)는 화면에 보이지 않음 (2026-12-12 — lastAssessment 는 AI 튜터 맥락에만)
 
         // ── 마무리 점검 (선택) — 측정점을 하나 이상 기록한 뒤 보임 (T0·nearT0·closingNear 는 위 증기 압력 칸 앞에서 셈) ──
         setHidden(dom.closing, !(baseline && (mine.length > 0 || closing)));
         dom.btnClosing.disabled = !(baseline && live && nearT0);
         setText(dom.closingHint, (!baseline || nearT0) ? "" : vaporMblClosingHint({ T0_celsius: T0, source: d.T_source }));
-        setText(dom.closingResult, closing ? vaporMblClosingText(closing) : "");
-        dom.closingResult.dataset.level = closing ? closing.level : "";
+        setText(dom.closingResult, closing ? vaporMblClosingText(closing) : "");   // 숫자만 나란히 (판정 없음 — 2026-12-12)
 
         // '지금 할 일' 한 줄 + 지금 누를 버튼 (문구·낭독 문구는 바뀔 때만 다시 씀 — 화면 낭독기가 같은 말을 반복하지 않게)
         const next = vaporMblNextStep({
@@ -3363,24 +3232,20 @@ function initVaporMbl(deps) {
             T0,
             stability: lastStab.state,
             minute,
+            tempMinute,
             bathDrift,
-            T_flask: Tf,
             readiness,
-            progress,
             tempDir,
             peak: pk,
-            noRise,
-            anomaly,
-            anomalyLive,
             moved,
             recordedHere,
             recorded: recordedStep ? { T: recordedStep.T } : null,
+            lastT: lastPtT,
             sensorPoints: summary ? summary.current : 0,
             exported,
             closing: {
                 near: closingNear,
-                // '높습니다'(덜 식었을 수 있음 — 몇 분 뒤 다시 누르라고 함)는 마친 것으로 치지 않음 (검토 B-F5)
-                done: Boolean(closing) && closing.level !== "high",
+                done: Boolean(closing),
                 offer: !closing,
             },
         });
@@ -3415,13 +3280,13 @@ function initVaporMbl(deps) {
             prepDone: checks.length > 0 && nDone === checks.length,
             connected,
             hasBaseline: Boolean(baseline),
-            T_bath: T,
             pointTemps: mine.map((p) => p.T),
             exported,
         });
         for (const li of stepItems) {
             const stp = steps.find((x) => x.key === li.dataset.step);
             const state = stp ? stp.state : "todo";
+            if (stp && li.textContent !== stp.label) li.textContent = stp.label;
             if (li.dataset.state !== state) li.dataset.state = state;
             if (state === "current") li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current");
         }
@@ -3436,19 +3301,13 @@ function initVaporMbl(deps) {
         const share = vaporMblTableShare(baseline, T, d.P_vap_kPa);
         setText(dom.dShare, share ? fmt(share.kPa) : "—");
         setText(dom.dSharePct, share && share.pct !== null ? share.pct.toFixed(0) : "—");
-        setText(dom.dTflask, fmt(Tf));
 
         // ── 1 s 마다: 압력–시간 그래프 한 점 + 센서 기록 한 줄 ──
         const sec = Math.floor(now / 1000);
         if (sec !== lastGraphSec) {
             lastGraphSec = sec;
             const p1 = live ? buffer.meanOver(1, now) : null;
-            if (live) {
-                const PrefBath = T !== null ? interp(deps.getTable(), T) : null;
-                const exp = (baseline && T !== null && Number.isFinite(PrefBath))
-                    ? vaporMblAirPressure(baseline, T) + PrefBath : null;
-                if (Number.isFinite(p1)) graphPts.push([now, p1, exp]);
-            }
+            if (live && Number.isFinite(p1)) graphPts.push([now, p1]);
             while (graphPts.length && graphPts[0][0] < now - VAPOR_MBL_GRAPH_SEC * 1000) graphPts.shift();
             while (graphMarks.length && graphMarks[0].tMs < now - VAPOR_MBL_GRAPH_SEC * 1000) graphMarks.shift();
             if (!dom.panel.hidden) drawGraph(now);
@@ -3524,7 +3383,9 @@ function initVaporMbl(deps) {
             recorded_T_celsius: recordedStep ? recordedStep.T : null,
             confirming: Boolean(confirmState),              // 온도계 확인 칸이 열려 있음
             lastAssessment: a ? { idx: a.idx, level: a.level, diff_kPa: a.diff_kPa, diff_pct: a.diff_pct, band_kPa: a.band_kPa } : null,
-            closingCheck: closing ? { delta_kPa: closing.delta_kPa, level: closing.level, T_celsius: closing.T_celsius } : null,
+            // 마무리 점검 판정 (화면에는 숫자만 — 2026-12-12. 같음·낮음·높음은 여기에만)
+            closingCheck: closing ? { delta_kPa: closing.delta_kPa, level: closing.level, T_celsius: closing.T_celsius,
+                band_kPa: closing.band_kPa } : null,
             closingNear: Boolean(last.closingNear),         // 마무리 점검 차례 (측정점을 기록한 뒤 기준 때와 비슷한 온도의 물로 되돌림)
             overPressure,
             flaskHot,
@@ -3532,18 +3393,18 @@ function initVaporMbl(deps) {
             // ── 화면에 보이는 글·값 그대로 (2026-12-11) — 튜터가 화면과 어긋난 말을 하지 않게. 마지막으로 그린 화면 기준 ──
             P_total_kPa: d.P_total_kPa,                     // '센서 압력' (공기 + 수증기, 1 s 평균)
             P0_kPa: baseline ? baseline.P0_kPa : null,      // 기준 압력
-            riseText: last.riseText || null,                // 센서 압력 옆 '기준보다 +x.x kPa (50 °C면 약 +19 kPa 올라야 정상)'
+            riseText: last.riseText || null,                // 센서 압력 옆 '기준보다 +x.x kPa' (2026-12-12 — 올라야 할 양은 없음)
             pressureBarText: last.barText || null,          // 압력 막대 아래 글 (vaporMblPressureBar legend)
             nextStepText: last.nextText || null,            // '지금 할 일' 한 줄 (vaporMblNextStep text)
             // 화면이 지금 테두리로 강조하는 버튼 — "connect" | "apply" | "baseline" | "record" | "confirm" | "export" | "closing" | null
             nextTarget: last.nextTarget || null,
-            noRise: Boolean(last.noRise),                   // '압력이 거의 오르지 않음' 경고가 떠 있음 (담그지 않은 플라스크 등)
-            assessText: a ? vaporMblAssessText(a) : null,   // 기록 뒤 평가 한 줄 ('이론값과의 차이 … — 이 방법에서 흔한 범위 … 안/밖입니다.')
+            noRise: Boolean(last.noRise),                   // '압력이 거의 오르지 않음' 판정 (2026-12-12 — 화면에는 보이지 않음, 튜터 맥락에만)
+            assessText: a ? vaporMblAssessText(a) : null,   // 기록 뒤 평가 한 줄 (2026-12-12 — 화면에는 보이지 않음, 튜터 맥락에만)
             closingText: closing ? vaporMblClosingText(closing) : null,   // 마무리 점검 결과 글
             // 떠 있는 안내 글 (과압·플라스크 과열·압력 급락) — 화면 문장 그대로
             notices: [
                 overPressure ? vaporMblOverPressureText() : null,
-                flaskHot ? vaporMblFlaskHotText() : null,
+                flaskHot ? vaporMblFlaskHotText(d.T_source) : null,
                 dropNote ? vaporMblDropText(dropNote.drop_kPa) : null,
             ].filter(Boolean),
         };

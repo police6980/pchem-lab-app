@@ -220,6 +220,7 @@ function initVaporApp(params) {
         lnpNote:          document.getElementById("vapor-lnp-graph-note"),
         lnpEstimate:      document.getElementById("vapor-lnp-estimate"),
         rateCanvas:       document.getElementById("vapor-rate-canvas"),
+        countCanvas:      document.getElementById("vapor-count-canvas"),   // 수증기 입자 수 (2026-12-12, drawVaporCountGraph2D)
         // 측정 모드 (시뮬레이션 / Vernier 센서) — 센서 패널 본체는 vapor-mbl.js initVaporMbl
         modeHelp:         document.getElementById("vapor-mode-help"),
         mblPanel:         document.getElementById("vapor-mbl-panel"),
@@ -230,6 +231,7 @@ function initVaporApp(params) {
         // 센서 모드 입자 그림 (플라스크 속 온도를 따라감) + 그 증발·응축 속도 (입자 모형 — 센서가 잰 값 아님) — 2026-12-11
         mblCanvasCt:      document.getElementById("vapor-mbl-canvas-ct"),
         mblRateCanvas:    document.getElementById("vapor-mbl-rate-canvas"),
+        mblCountCanvas:   document.getElementById("vapor-mbl-count-canvas"),   // 입자 모형의 수증기 입자 수 (2026-12-12)
         mblEvap:          document.getElementById("vapor-mbl-evap"),
         mblCond:          document.getElementById("vapor-mbl-cond"),
     };
@@ -245,6 +247,7 @@ function initVaporApp(params) {
     const ptGraph = vaporGraphCanvas(dom.ptCanvas);
     const lnpGraph = vaporGraphCanvas(dom.lnpCanvas);
     const rateGraph = vaporGraphCanvas(dom.rateCanvas);
+    const countGraph = vaporGraphCanvas(dom.countCanvas);   // 논리 256×110 (2026-12-12)
     const ptCtx = ptGraph.ctx;
     const lnpCtx = lnpGraph.ctx;
     const rateCtx = rateGraph.ctx;
@@ -441,6 +444,10 @@ function initVaporApp(params) {
         if (typeof drawVaporRateGraph2D === "function" && typeof vaporMblFitCanvas === "function") {
             const fit = vaporMblFitCanvas(dom.mblRateCanvas);   // 그리기 좌표 = CSS 픽셀 (캔버스 폭 = 패널 폭)
             if (fit) drawVaporRateGraph2D(fit.ctx, sensorWorld, cfg, fit.W, fit.H);   // 범례 = 증발·응축 (시뮬레이션 모드와 같은 말)
+        }
+        if (typeof drawVaporCountGraph2D === "function" && typeof vaporMblFitCanvas === "function") {   // 수증기 입자 수 (2026-12-12)
+            const fitN = vaporMblFitCanvas(dom.mblCountCanvas);
+            if (fitN) drawVaporCountGraph2D(fitN.ctx, sensorWorld, cfg, fitN.W, fitN.H);
         }
     }
 
@@ -1142,6 +1149,10 @@ function initVaporApp(params) {
                 rateGraph.fit();   // 캔버스 픽셀 = CSS 크기 × DPR (창 크기·DPR 이 바뀌었으면 여기서 다시 맞춤), 그리기는 논리 256×140
                 drawVaporRateGraph2D(rateCtx, world, cfg, rateW, rateH);
             }
+            if (typeof drawVaporCountGraph2D === "function") {   // 수증기 입자 수 — 같은 rateHistory·시간축 (2026-12-12)
+                countGraph.fit();
+                drawVaporCountGraph2D(countGraph.ctx, world, cfg, countGraph.W, countGraph.H);
+            }
         }, 200);
     });
 
@@ -1184,6 +1195,10 @@ function initVaporApp(params) {
         rateCtx.clearRect(0, 0, rateW, rateH);
         rateCtx.fillStyle = "#f8fafc";
         rateCtx.fillRect(0, 0, rateW, rateH);
+        countGraph.fit();   // 수증기 입자 수 그래프도 (2026-12-12)
+        countGraph.ctx.clearRect(0, 0, countGraph.W, countGraph.H);
+        countGraph.ctx.fillStyle = "#f8fafc";
+        countGraph.ctx.fillRect(0, 0, countGraph.W, countGraph.H);
         // fixup 15b — 재설정 시 T 잠금 해제 (수정 / 재설정 둘 다 unlock 트리거)
         unlockTemperature();
         refreshPressureLabel();

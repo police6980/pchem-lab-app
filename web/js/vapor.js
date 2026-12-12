@@ -634,7 +634,7 @@ class VaporWorld {
         this._rateRawCondBuf = [];
 
         // ── Rate 추적 (학습 핵심) ──
-        this.rateHistory = [];          // {evap_raw, cond_raw, evap_ema, cond_ema}
+        this.rateHistory = [];          // {evap_raw, cond_raw, evap_ema, cond_ema, gas_eq (수증기 입자 수 가시 등가, 2026-12-12)}
         this.evapEMA = null;            // fixup 14: 워밍업 동안 null
         this.condEMA = null;
         this._emaPrimed = false;        // fixup 9: 첫 정상 tick 에 EMA prime (워밍업 lag 차단)
@@ -1186,6 +1186,9 @@ class VaporWorld {
         const totalCond = this._condWin + this._ghostCondWin;
         const evap1s = totalEvap * this.ghostVisibleRatio / elapsedSec;
         const cond1s = totalCond * this.ghostVisibleRatio / elapsedSec;
+        // 수증기 입자 수 (가시 등가 = (가시 + ghost) × ρ, 2026-12-12) — 아래 세 곳 모두 rateHistory 에 gas_eq 로 넣음 (워밍업 칸 포함).
+        // 증발 − 응축 이 쌓인 결과라, 천천히 데울 때 두 속도 곡선이 겹쳐 보여도 이 수는 늚 (drawVaporCountGraph2D)
+        const gasEq = Math.round((this.gasParticles.length + this.ghostGasParticles.length) * this.ghostVisibleRatio * 10) / 10;
 
         // 3초 rolling 평균 (rate_calc_window_sec) → 들쭉날쭉 평활
         const calcWin = Math.max(1, Math.round(this.cfg.rate_calc_window_sec ?? 3.0));
@@ -1202,6 +1205,7 @@ class VaporWorld {
             this.rateHistory.push({
                 evap_raw: evapRaw, cond_raw: condRaw,
                 evap_ema: null, cond_ema: null,
+                gas_eq: gasEq,
             });
             this._evapWin = 0; this._condWin = 0;
             this._ghostEvapWin = 0; this._ghostCondWin = 0;
@@ -1222,6 +1226,7 @@ class VaporWorld {
                 this.rateHistory.push({
                     evap_raw: evapRaw, cond_raw: condRaw,
                     evap_ema: null, cond_ema: null,
+                    gas_eq: gasEq,
                 });
                 this._evapWin = 0; this._condWin = 0;
                 this._ghostEvapWin = 0; this._ghostCondWin = 0;
@@ -1247,6 +1252,7 @@ class VaporWorld {
             cond_raw: condRaw,
             evap_ema: this.evapEMA,
             cond_ema: this.condEMA,
+            gas_eq: gasEq,
         });
         const maxTime = this.cfg.rate_graph_max_time_sec ?? 1800;
         while (this.rateHistory.length > maxTime) {
@@ -1710,6 +1716,135 @@ function drawVaporRateGraph2D(ctx, world, cfg, W, H) {
     ctx.fillText("0", W - 4, innerY + innerH + 9);
 
     // x 라벨 (시간축, 누적 스케일)
+    ctx.textBaseline = "alphabetic";
+    ctx.textAlign = "left";
+    ctx.fillText("0s", innerX, innerY + innerH + 11);
+    ctx.textAlign = "right";
+    ctx.fillText(`${Math.round(xMaxSec)}s`, innerX + innerW, innerY + innerH + 11);
+}
+
+// 수증기 입자 수 그래프 (2026-12-12) — 증발·응축 속도 그래프 바로 아래 캔버스 (시뮬레이션 #vapor-count-canvas · 센서 #vapor-mbl-count-canvas).
+//   천천히 데울 때 (약 1 °C/분) 증발 − 응축 은 속도의 약 1 % (약 0.1/s, 속도 약 13/s) 로 EMA 차이의 잡음 (약 0.2/s) 보다 작아
+//   두 속도 곡선이 겹쳐 보임 → 차이를 칠하지 않고, 차이가 쌓인 결과 = rateHistory[i].gas_eq (가시 등가 입자 수) 를 그림.
+//   x = 속도 그래프와 같은 시간축 (칸 하나 = 1 s, 0 ~ max(rate_graph_initial_x_sec, n), 같은 좌우 여백) — 위아래로 시각이 맞음.
+//   y = 자료 범위 (0 에서 시작하지 않음), 최소 폭 max(20, 평균 × 0.2) — 평형의 잡음 (180 근처 약 ±3) 은 평평하게 보임.
+//   눈금·오른쪽 위 숫자 = 그 입자 수 그대로 (과장 없음). 물리·params 와 무관 (그리기만).
+function drawVaporCountGraph2D(ctx, world, cfg, W, H) {
+    const lineColor = "#0f766e";   // 청록 — 증발(#2563EB)·응축(#EA580C) 곡선과 다른 색
+    const initialX = cfg.rate_graph_initial_x_sec ?? 60;
+    const hist = (world && Array.isArray(world.rateHistory)) ? world.rateHistory : [];
+    const n = hist.length;
+    const xMaxSec = Math.max(initialX, n);
+
+    ctx.fillStyle = "#f8fafc";
+    ctx.fillRect(0, 0, W, H);
+    const padL = 8, padR = 8, padT = 20, padB = 14;   // 좌우 = 속도 그래프와 같음 (시간축 맞춤)
+    const innerX = padL, innerY = padT;
+    const innerW = W - padL - padR;
+    const innerH = H - padT - padB;
+
+    ctx.fillStyle = "#1e293b";
+    ctx.font = "11px sans-serif";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    ctx.fillText("수증기 입자 수 (개)", 8, 4);
+
+    // gas_eq 가 수인 칸만 (이 필드가 없는 기록은 건너뜀)
+    let firstIdx = -1, lastIdx = -1, lo = Infinity, hi = -Infinity, sum = 0, cnt = 0;
+    for (let i = 0; i < n; i++) {
+        const v = hist[i] && hist[i].gas_eq;
+        if (!Number.isFinite(v)) continue;
+        if (firstIdx < 0) firstIdx = i;
+        lastIdx = i;
+        if (v < lo) lo = v;
+        if (v > hi) hi = v;
+        sum += v;
+        cnt++;
+    }
+    // y 범위는 시작 직후 빈 플라스크가 채워지는 처음 30 s 를 빼고 잡음 (기록이 90 s 를 넘을 때) — 그 뒤의 작은 오름도
+    // 높이를 넉넉히 씀. 빼 낸 구간의 선은 그림 칸 밖으로 나갈 수 있어 아래에서 그림 칸으로 잘라 그림 (2026-12-12 2차)
+    if (n > 90) {
+        let lo2 = Infinity, hi2 = -Infinity, sum2 = 0, cnt2 = 0;
+        for (let i = 30; i < n; i++) {
+            const v = hist[i] && hist[i].gas_eq;
+            if (!Number.isFinite(v)) continue;
+            if (v < lo2) lo2 = v;
+            if (v > hi2) hi2 = v;
+            sum2 += v;
+            cnt2++;
+        }
+        if (cnt2) { lo = lo2; hi = hi2; sum = sum2; cnt = cnt2; }
+    }
+    // 지금 값 (오른쪽 위, 반올림)
+    ctx.font = "bold 12px sans-serif";
+    ctx.textAlign = "right";
+    ctx.fillStyle = cnt ? lineColor : "#94a3b8";
+    ctx.fillText(cnt ? String(Math.round(hist[lastIdx].gas_eq)) : "—", W - 8, 3);
+    if (!cnt) return;
+
+    // y 범위 — 자료 범위, 최소 폭 max(20, 평균 × 0.2), 위아래 8 % 여유, 0 아래로는 내려가지 않음
+    const minSpan = Math.max(20, 0.2 * (sum / cnt));
+    if (hi - lo < minSpan) {
+        const mid = (hi + lo) / 2;
+        lo = mid - minSpan / 2;
+        hi = mid + minSpan / 2;
+    }
+    const yPad = 0.08 * (hi - lo);
+    lo = Math.max(0, lo - yPad);
+    hi += yPad;
+    const mapY = (v) => innerY + innerH - (innerH * (v - lo)) / (hi - lo);
+    const denom = Math.max(1, xMaxSec - 1);
+    const mapX = (i) => innerX + (innerW * i) / denom;
+
+    // 정수 눈금 2–3 개 (보조선 + 왼쪽 숫자)
+    const NICE = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000];
+    let step = NICE[NICE.length - 1];
+    for (const s of NICE) {
+        const k = Math.floor(hi / s) - Math.ceil(lo / s) + 1;
+        if (k >= 2 && k <= 3) { step = s; break; }
+    }
+    ctx.font = "9px sans-serif";
+    ctx.textAlign = "left";
+    ctx.lineWidth = 1;
+    for (let t = Math.ceil(lo / step) * step, k = 0; t <= hi && k < 4; t += step, k++) {
+        const y = mapY(t);
+        ctx.strokeStyle = "#e2e8f0";
+        ctx.beginPath();
+        ctx.moveTo(innerX, y);
+        ctx.lineTo(innerX + innerW, y);
+        ctx.stroke();
+        ctx.fillStyle = "#94a3b8";
+        const above = y - innerY >= 10;   // 맨 위 눈금은 선 아래에 숫자 (제목 줄과 겹치지 않게)
+        ctx.textBaseline = above ? "bottom" : "top";
+        ctx.fillText(String(t), innerX + 2, above ? y - 1 : y + 1);
+    }
+
+    // 선 + 지금 점 — 그림 칸으로 잘라 그림 (y 범위에서 뺀 처음 30 s 가 아래로 나가지 않게)
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(innerX, innerY - 3, innerW, innerH + 6);
+    ctx.clip();
+    ctx.strokeStyle = lineColor;
+    ctx.lineWidth = 2;
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    let started = false;
+    for (let i = firstIdx; i <= lastIdx; i++) {
+        const v = hist[i] && hist[i].gas_eq;
+        if (!Number.isFinite(v)) continue;
+        if (started) ctx.lineTo(mapX(i), mapY(v));
+        else { ctx.moveTo(mapX(i), mapY(v)); started = true; }
+    }
+    ctx.stroke();
+    ctx.fillStyle = lineColor;
+    ctx.beginPath();
+    ctx.arc(mapX(lastIdx), mapY(hist[lastIdx].gas_eq), 2.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // x 라벨 (속도 그래프와 같은 시간축)
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "9px sans-serif";
     ctx.textBaseline = "alphabetic";
     ctx.textAlign = "left";
     ctx.fillText("0s", innerX, innerY + innerH + 11);

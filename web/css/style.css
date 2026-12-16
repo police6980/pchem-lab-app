@@ -3804,7 +3804,7 @@ body[data-page="vapor"] .vapor-count-note {
     margin: 2px 0 8px 0;
 }
 body[data-page="vapor"] .vapor-mbl-rate-canvas.vapor-mbl-count-canvas {
-    height: 80px;   /* 2026-12-12: 100 → 80 (센서 패널 세로 줄이기) */
+    height: 90px;   /* 2026-12-12: 100 → 80 (센서 패널 세로 줄이기). 2026-12-16 뒤: 80 → 90 — 속도 그래프와 나란히 같은 높이 */
 }
 body[data-page="vapor"] .vapor-mbl-count-note {
     margin: 0;
@@ -3993,6 +3993,7 @@ body[data-page="vapor"] .vapor-src-flag {
 /* ========== Vernier 센서 패널 (vapor-mbl.js, 📡 Vernier 센서 모드) ==========
    2026-12-16 — 시뮬레이션 모드와 같은 틀: [위] 단계 막대 · '지금 할 일'과 버튼 · 마무리 점검 · 센서 연결 (흰 상자 하나) /
    [가운데] .vapor-top-row — 왼쪽 .vapor-sim-region 입자 그림 (시뮬레이션 모드와 같은 폭 규칙, 높이는 창에 맞춤) + 그 아래 준비 점검 · 교사용 |
+   (2026-12-16 뒤: 왼쪽 입자 그림 아래 = 증발·응축 속도 — 두 그래프 나란히, 오른쪽 둘째 칸 = 준비 점검 · 교사용 — 두 자리를 바꿈)
    오른쪽 .vapor-cards-region 카드 두 장 ('온도와 증기 압력' — 물 온도 · 증기 압력 압력계 · 센서 압력 · 압력 막대 /
    '입자 모형의 증발·응축 속도 (센서가 잰 값 아님)') / [아래] 센서 압력–시간 그래프. 좁은 화면의 줄바꿈은 시뮬레이션 모드의 반응형 규칙 그대로 (아래 'Vapor 페이지 반응형').
    (2026-12-11 개편 — 단계 막대 / [왼쪽] 플라스크 속 | [오른쪽] '지금 할 일' 카드 — 은 이 틀로 바뀜.) 기기 색 이름은 쓰지 않음 (키트마다 다름) */
@@ -4068,23 +4069,19 @@ body[data-page="vapor"] .vapor-mbl-guide-row > .vapor-mbl-next {
 body[data-page="vapor"] .vapor-mbl-guide-row > .vapor-mbl-actions {
     flex: 0 1 auto;
 }
-/* 입자 그림 아래 — 준비 점검 · 교사용 나란히 (오른쪽 카드가 입자 그림보다 길어 생기는 빈자리, 좁으면 위아래로) */
-body[data-page="vapor"] .vapor-mbl-extras {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 10px 24px;
-    padding-top: 10px;
-    border-top: 1px solid #e2e8f0;
-}
+/* 오른쪽 둘째 칸 — 준비 점검 · 교사용 (2026-12-16 뒤 — 전: 입자 그림 아래 나란히, 그 자리는 이제 증발·응축 속도).
+   카드 꼴·세로 쌓기는 .vapor-mbl-card, 둘 사이는 가는 선 */
 body[data-page="vapor"] .vapor-mbl-extras > details {
-    flex: 1 1 300px;
     min-width: 0;
     margin: 0;
 }
 body[data-page="vapor"] .vapor-mbl-extras > .vapor-mbl-checklist {
     padding-top: 0;
     border-top: 0;
+}
+body[data-page="vapor"] .vapor-mbl-extras > .vapor-mbl-teacher {
+    padding-top: 8px;
+    border-top: 1px solid #e2e8f0;
 }
 /* 단계 막대 — 지금 단계 = 굵은 테두리, 끝난 단계 = ✓ (색만이 아니라 표시로) */
 body[data-page="vapor"] .vapor-mbl-steps {
@@ -4125,6 +4122,11 @@ body[data-page="vapor"] .vapor-mbl-steps li[data-state="current"]::before {
 /* 가운데 두 칸 = 시뮬레이션 모드와 같은 class (.vapor-top-row · .vapor-sim-region · .vapor-cards-region · .vapor-card) —
    크기·줄바꿈은 그 규칙 그대로. 여기는 센서 모드에서 다른 점만 (2026-12-16 — 전: 왼쪽 440 px 이상 · 오른쪽 '지금 할 일' 카드 360–600 px,
    칸 폭 814 px 미만이면 카드를 먼저 — '지금 할 일'은 이제 위 상자에 있어 첫 화면 위쪽에 늘 보임) */
+/* 두 칸 높이를 맞추지 않음 (위쪽 맞춤) — 한쪽이 길 때 짧은 쪽 흰 상자 안에 빈자리가 남지 않게 (2026-12-16 뒤.
+   시뮬레이션 모드 .vapor-top-row 는 stretch 그대로) */
+body[data-page="vapor"] .vapor-top-row.vapor-mbl-main {
+    align-items: flex-start;
+}
 body[data-page="vapor"] .vapor-mbl-card {
     min-height: 0;                 /* 시뮬레이션 카드의 높이 맞춤(408·360 px)은 쓰지 않음 — 내용 높이대로 */
     flex: 0 0 auto;
@@ -4291,16 +4293,33 @@ body[data-page="vapor"] .vapor-mbl-pbar-legend {
     font-variant-numeric: tabular-nums;
     word-break: keep-all;
 }
-/* 입자 모형의 증발·응축 속도 (센서가 잰 값 아님) */
+/* 입자 모형의 증발·응축 속도 (센서가 잰 값 아님) — 입자 그림 아래, 속도 그래프 | 수증기 입자 수 그래프 나란히 (좁으면 위아래로).
+   2026-12-16 뒤 — 전: 오른쪽 둘째 카드에 위아래 (제목 모양은 그 카드 제목 .vapor-card h4 와 같게) */
 body[data-page="vapor"] .vapor-mbl-rate {
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: 6px;
+    padding-top: 10px;
+    border-top: 1px solid #e2e8f0;
 }
 body[data-page="vapor"] .vapor-mbl-rate-head {
+    margin: 0;
     font-size: 12px;
-    font-weight: 600;
-    color: #334155;
+    font-weight: 500;
+    color: #64748b;
+    letter-spacing: 0.02em;
+}
+body[data-page="vapor"] .vapor-mbl-rate-pair {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+}
+body[data-page="vapor"] .vapor-mbl-rate-cell {
+    flex: 1 1 260px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
 }
 body[data-page="vapor"] .vapor-mbl-rate-canvas {
     display: block;
@@ -4770,7 +4789,6 @@ body[data-page="vapor"] .vapor-mbl-graph-canvas {
 /* 좁은 화면 (≤ 760 px) — 여백·단계 막대·그래프 높이 */
 @media (max-width: 760px) {
     body[data-page="vapor"] .vapor-mbl-guide,
-    body[data-page="vapor"] .vapor-mbl-extras,
     body[data-page="vapor"] .vapor-mbl-graph {
         padding: 10px;
     }

@@ -6,23 +6,23 @@
     <title>CAST — 증기 압력의 동적 평형</title>
     <!-- ?v= = 캐시 무효화 (옛 main.js 캐시 + 새 페이지 파일 → 중복 선언으로 빈 화면 방지). 로컬 js·css 모두 같은 값,
          동결·배포 때 네 페이지(boyle·vapor·dalton·particles)를 함께 올림 — tests/page-boot-test.js 가 빠짐·어긋남을 잡음. vendor/ 는 경로에 버전 -->
-    <link rel="stylesheet" href="css/style.css?v=2026-12-16">
+    <link rel="stylesheet" href="css/style.css?v=2026-12-16b">
     <!-- defer 로드. docx(보일 보고서 전용)는 로드하지 않음. godirect = Vernier 센서 모드 (버전 고정) -->
     <script src="vendor/p5@1.11.2/lib/p5.min.js" defer></script>
     <script src="vendor/@vernier/godirect@1.8.3/dist/godirect.min.umd.js" defer></script>
-    <script src="js/simulation.js?v=2026-12-16" defer></script>
-    <script src="js/renderer.js?v=2026-12-16" defer></script>
-    <script src="js/protocol.js?v=2026-12-16" defer></script>
-    <script src="js/serial.js?v=2026-12-16" defer></script>
-    <script src="js/vernier.js?v=2026-12-16" defer></script>
-    <script src="js/logger.js?v=2026-12-16" defer></script>
-    <script src="js/tutor.js?v=2026-12-16" defer></script>
-    <script src="js/ui.js?v=2026-12-16" defer></script>
-    <script src="js/vapor.js?v=2026-12-16" defer></script>
-    <script src="js/vapor-mbl.js?v=2026-12-16" defer></script>
-    <script src="js/vapor-tutor.js?v=2026-12-16" defer></script>
-    <script src="js/vapor-app.js?v=2026-12-16" defer></script>
-    <script src="js/main.js?v=2026-12-16" defer></script>
+    <script src="js/simulation.js?v=2026-12-16b" defer></script>
+    <script src="js/renderer.js?v=2026-12-16b" defer></script>
+    <script src="js/protocol.js?v=2026-12-16b" defer></script>
+    <script src="js/serial.js?v=2026-12-16b" defer></script>
+    <script src="js/vernier.js?v=2026-12-16b" defer></script>
+    <script src="js/logger.js?v=2026-12-16b" defer></script>
+    <script src="js/tutor.js?v=2026-12-16b" defer></script>
+    <script src="js/ui.js?v=2026-12-16b" defer></script>
+    <script src="js/vapor.js?v=2026-12-16b" defer></script>
+    <script src="js/vapor-mbl.js?v=2026-12-16b" defer></script>
+    <script src="js/vapor-tutor.js?v=2026-12-16b" defer></script>
+    <script src="js/vapor-app.js?v=2026-12-16b" defer></script>
+    <script src="js/main.js?v=2026-12-16b" defer></script>
     <!-- fixup 17a 의 <head> 인라인 접힘 스크립트 삭제 — <body> 생성 전에 실행돼 1600px 미만에서
          매번 TypeError (document.body = null). 같은 동작을 main.js 상단(_narrowViewport)이 수행.
          2026-12-11: main.js 는 defer 라 첫 화면 뒤에 돌 수 있어 창이 잠깐 보였다 접혔음 → <body> 바로 뒤 인라인으로 먼저 접음 (네 페이지 공통). -->
@@ -114,6 +114,8 @@
              가운데 = 왼쪽 입자 그림 (시뮬레이션 모드와 같은 크기 — 전: 480 px 로 줄임. 그 아래 준비 점검 · 교사용) + 오른쪽 카드 두 장
              ('온도와 증기 압력' — 물 온도 · 증기 압력 압력계 · 센서 압력 · 압력 막대 / 입자 모형의 증발·응축 속도), 아래 = 센서 압력 그래프.
              계산한 증기 압력은 늘 보임 (데워지는·식는 중에도 — 옆 글 '데워지는 중 — 아직 변하는 값', vaporMblPvapView).
+             2026-12-16 뒤: 입자 그림 아래 = 입자 모형의 증발·응축 속도 (속도 그래프 | 수증기 입자 수 그래프 나란히), 오른쪽 둘째 칸 = 준비 점검 · 교사용
+             — 두 자리를 바꿈 (좌우 폭은 그대로. 오른쪽 카드가 입자 그림보다 길어 왼쪽에 빈자리가 크게 남던 것).
              보정: P_air(T) = (P₀ − P_vap(T₀))·T/T₀, P_vap = 센서 압력 − P_air(물 온도) -->
         <section id="vapor-mbl-panel" class="vapor-mbl-panel" aria-label="Vernier 센서 측정" hidden>
             <!-- 위: 단계 막대 · '지금 할 일'과 그 단계의 버튼 · 센서 연결 (시뮬레이션 모드의 '실험 설정' 줄 자리) -->
@@ -199,7 +201,7 @@
                 </details>
             </div>
 
-            <!-- 가운데: 시뮬레이션 모드와 같은 틀 — 왼쪽 입자 그림 / 오른쪽 카드 두 장 (좁은 화면의 줄바꿈도 시뮬레이션 모드와 같음) -->
+            <!-- 가운데: 시뮬레이션 모드와 같은 틀 — 왼쪽 입자 그림 · 증발·응축 속도 / 오른쪽 카드 · 준비 점검 (좁은 화면의 줄바꿈도 시뮬레이션 모드와 같음) -->
             <div class="vapor-top-row vapor-mbl-main">
                 <!-- 왼쪽(좁은 화면에서는 위): 플라스크 속 (입자 = 수증기만, 공기는 압력 막대의 '공기 몫') — 시뮬레이션 모드와 같은 크기 -->
                 <section class="vapor-sim-region vapor-mbl-flask" aria-label="플라스크 속">
@@ -215,52 +217,27 @@
                         </div>
                     </div>
                     <p class="vapor-event-legend">노란 입자 = 방금 증발 · 분홍 자리 = 방금 응축 (사건의 일부만 표시)</p>
-                    <!-- 입자 그림 아래: 준비 점검 · 교사용 (2026-12-16 — 오른쪽 카드가 입자 그림보다 길어 생기는 빈자리에) -->
-                    <div class="vapor-mbl-extras">
-                        <!-- 준비 점검 — ① 기준을 처음 기록하면 접힘 (다시 펼칠 수 있음) -->
-                        <details id="vapor-mbl-checklist" class="vapor-mbl-checklist" open>
-                            <summary>준비 점검 (<span id="vapor-mbl-checklist-count">0</span>/8)</summary>
-                            <ul>
-                                <li><label><input type="checkbox" class="vapor-mbl-check"> 물 약 10 mL — 흔들어 안쪽 벽 적시기</label></li>
-                                <li><label><input type="checkbox" class="vapor-mbl-check"> 마개 꼭 막기 · 남는 구멍은 마개로 막기</label></li>
-                                <li><label><input type="checkbox" class="vapor-mbl-check"> 클램프로 잡아 목까지 물에 담그기</label></li>
-                                <li><label><input type="checkbox" class="vapor-mbl-check"> 연결관은 짧게 · 센서는 플라스크보다 높게</label></li>
-                                <li><label><input type="checkbox" class="vapor-mbl-check"> 온도 센서 끝은 플라스크 속 물에 잠기게</label></li>
-                                <li><label><input type="checkbox" class="vapor-mbl-check"> 지금보다 따뜻한 물 준비 (40 °C 이상 권장)</label></li>
-                                <li><label><input type="checkbox" class="vapor-mbl-check"> 수조 물은 넉넉히 · 덮개가 있으면 덮기 (천천히 식을수록 정확)</label></li>
-                                <li><label><input type="checkbox" class="vapor-mbl-check"> 수조는 60 °C 이하 · 보안경 쓰기</label></li>
-                            </ul>
-                        </details>
-
-                        <details class="vapor-mbl-teacher">
-                            <summary>교사용: 보정 세부값</summary>
-                            <div class="vapor-mbl-teacher-body">
-                                <span>센서 전체 압력 <strong id="vapor-mbl-detail-ptotal">—</strong> kPa</span>
-                                <span>공기 분압 P<sub>air</sub>(T) <strong id="vapor-mbl-detail-pair">—</strong> kPa</span>
-                                <span>기준 표 P<sub>vap</sub>(T) <strong id="vapor-mbl-pref">—</strong> kPa</span>
-                                <span>기준 T₀ <strong id="vapor-mbl-detail-t0">—</strong> °C · P₀ <strong id="vapor-mbl-detail-p0">—</strong> kPa ·
-                                    기준 표 P<sub>vap</sub>(T₀) <strong id="vapor-mbl-detail-pvapt0">—</strong> kPa</span>
-                                <span>증기 압력 가운데 기준 표에서 온 몫 P<sub>vap</sub>(T₀) × T / T₀ <strong id="vapor-mbl-detail-share">—</strong> kPa
-                                    (지금 증기 압력의 <strong id="vapor-mbl-detail-share-pct">—</strong> %)</span>
-                                <span class="vapor-mbl-formula">
-                                    P<sub>air</sub>(T) = (P₀ − P<sub>vap</sub>(T₀)) × T / T₀ (절대 온도),
-                                    P<sub>vap</sub>(T) = 전체 압력 − P<sub>air</sub>(T), T = 물 온도 (온도 센서 — 플라스크 속 물).
-                                    가정: T₀에서 플라스크 속 공기가 수증기로 포화, 부피·공기 양 일정(새지 않음), 기체 온도 = 물 온도.
-                                    식을 풀면 P<sub>vap</sub>(T) = (전체 압력 − P₀ × T / T₀) + P<sub>vap</sub>(T₀) × T / T₀ — 뒤의 항은 잰 값이 아니라
-                                    기준 표에서 옵니다 (기준 온도에서 멀수록 그 몫이 작아짐).
-                                    화면의 증기 압력은 최근 1초 평균, 기록값은 최근 5초 평균입니다.
-                                </span>
-                                <span class="vapor-mbl-formula">
-                                    '다 데워짐' 판정: 따뜻한 물로 옮긴 단계에서는 플라스크 속 물 온도가 더 오르지 않고 (1분에 +0.2 °C 이하)
-                                    센서 압력도 더 오르지 않을 때입니다 (최근 60초 기울기가 처음 0 이하가 됨, 또는 1분 변화가 +0.05 kPa 이하).
-                                    식히는 단계에서는 물 온도와 압력이 함께 멈출 때입니다 (1분에 ±0.2 °C · ±0.1 kPa 이하). 문턱은 잠정값입니다.
-                                </span>
+                    <!-- 입자 그림 아래: 입자 모형의 증발·응축 속도 — 속도 그래프 | 수증기 입자 수 그래프 나란히 (좁으면 위아래로).
+                         2026-12-16 뒤 — 전: 오른쪽 둘째 카드에 위아래 (이 자리는 준비 점검 · 교사용 — 오른쪽으로 옮김) -->
+                    <section class="vapor-mbl-rate" aria-label="입자 모형의 증발·응축 속도">
+                        <h4 class="vapor-mbl-rate-head">입자 모형의 증발·응축 속도 (센서가 잰 값 아님)</h4>
+                        <div class="vapor-mbl-rate-pair">
+                            <div class="vapor-mbl-rate-cell">
+                                <canvas id="vapor-mbl-rate-canvas" class="vapor-mbl-rate-canvas" aria-label="입자 모형의 증발·응축 속도 그래프 (센서가 잰 값 아님)"></canvas>
+                                <div class="vapor-mbl-rate-readouts">
+                                    <span>증발 <strong id="vapor-mbl-evap">—</strong> /s</span>
+                                    <span>응축 <strong id="vapor-mbl-cond">—</strong> /s</span>
+                                </div>
                             </div>
-                        </details>
-                    </div>
+                            <div class="vapor-mbl-rate-cell">
+                                <canvas id="vapor-mbl-count-canvas" class="vapor-mbl-rate-canvas vapor-mbl-count-canvas" aria-label="입자 모형의 수증기 입자 수 그래프 (센서가 잰 값 아님)"></canvas>
+                                <p class="vapor-mbl-count-note">증발이 응축보다 많으면 늘어나고, 같으면 그대로입니다 (입자 모형)</p>
+                            </div>
+                        </div>
+                    </section>
                 </section>
 
-                <!-- 오른쪽: 카드 두 장 — 시뮬레이션 모드의 '온도와 증기 압력' · '증발 / 응축 속도' 와 같은 자리·같은 꼴 -->
+                <!-- 오른쪽: '온도와 증기 압력' 카드 (시뮬레이션 모드와 같은 자리·같은 꼴) + 준비 점검 · 교사용 (2026-12-16 뒤 — 전: 둘째 카드 = 증발·응축 속도) -->
                 <aside class="vapor-cards-region vapor-mbl-cards" aria-label="측정 카드">
                     <section class="vapor-card vapor-mbl-card vapor-mbl-card-tp" aria-label="온도와 증기 압력">
                         <h4>온도와 증기 압력</h4>
@@ -335,16 +312,49 @@
                         </div>
                     </section>
 
-                    <section class="vapor-card vapor-card-rate vapor-mbl-rate" aria-label="입자 모형의 증발·응축 속도">
-                        <h4 class="vapor-mbl-rate-head">입자 모형의 증발·응축 속도 (센서가 잰 값 아님)</h4>
-                        <canvas id="vapor-mbl-rate-canvas" class="vapor-mbl-rate-canvas" aria-label="입자 모형의 증발·응축 속도 그래프 (센서가 잰 값 아님)"></canvas>
-                        <canvas id="vapor-mbl-count-canvas" class="vapor-mbl-rate-canvas vapor-mbl-count-canvas" aria-label="입자 모형의 수증기 입자 수 그래프 (센서가 잰 값 아님)"></canvas>
-                        <p class="vapor-mbl-count-note">증발이 응축보다 많으면 늘어나고, 같으면 그대로입니다 (입자 모형)</p>
-                        <div class="vapor-mbl-rate-readouts">
-                            <span>증발 <strong id="vapor-mbl-evap">—</strong> /s</span>
-                            <span>응축 <strong id="vapor-mbl-cond">—</strong> /s</span>
-                        </div>
-                    </section>
+                    <!-- 둘째 칸: 준비 점검 · 교사용 (2026-12-16 뒤 — 전: 입자 그림 아래 나란히, 이 자리는 입자 모형의 증발·응축 속도 카드) -->
+                    <div class="vapor-card vapor-mbl-card vapor-mbl-extras">
+                        <!-- 준비 점검 — ① 기준을 처음 기록하면 접힘 (다시 펼칠 수 있음) -->
+                        <details id="vapor-mbl-checklist" class="vapor-mbl-checklist" open>
+                            <summary>준비 점검 (<span id="vapor-mbl-checklist-count">0</span>/8)</summary>
+                            <ul>
+                                <li><label><input type="checkbox" class="vapor-mbl-check"> 물 약 10 mL — 흔들어 안쪽 벽 적시기</label></li>
+                                <li><label><input type="checkbox" class="vapor-mbl-check"> 마개 꼭 막기 · 남는 구멍은 마개로 막기</label></li>
+                                <li><label><input type="checkbox" class="vapor-mbl-check"> 클램프로 잡아 목까지 물에 담그기</label></li>
+                                <li><label><input type="checkbox" class="vapor-mbl-check"> 연결관은 짧게 · 센서는 플라스크보다 높게</label></li>
+                                <li><label><input type="checkbox" class="vapor-mbl-check"> 온도 센서 끝은 플라스크 속 물에 잠기게</label></li>
+                                <li><label><input type="checkbox" class="vapor-mbl-check"> 지금보다 따뜻한 물 준비 (40 °C 이상 권장)</label></li>
+                                <li><label><input type="checkbox" class="vapor-mbl-check"> 수조 물은 넉넉히 · 덮개가 있으면 덮기 (천천히 식을수록 정확)</label></li>
+                                <li><label><input type="checkbox" class="vapor-mbl-check"> 수조는 60 °C 이하 · 보안경 쓰기</label></li>
+                            </ul>
+                        </details>
+
+                        <details class="vapor-mbl-teacher">
+                            <summary>교사용: 보정 세부값</summary>
+                            <div class="vapor-mbl-teacher-body">
+                                <span>센서 전체 압력 <strong id="vapor-mbl-detail-ptotal">—</strong> kPa</span>
+                                <span>공기 분압 P<sub>air</sub>(T) <strong id="vapor-mbl-detail-pair">—</strong> kPa</span>
+                                <span>기준 표 P<sub>vap</sub>(T) <strong id="vapor-mbl-pref">—</strong> kPa</span>
+                                <span>기준 T₀ <strong id="vapor-mbl-detail-t0">—</strong> °C · P₀ <strong id="vapor-mbl-detail-p0">—</strong> kPa ·
+                                    기준 표 P<sub>vap</sub>(T₀) <strong id="vapor-mbl-detail-pvapt0">—</strong> kPa</span>
+                                <span>증기 압력 가운데 기준 표에서 온 몫 P<sub>vap</sub>(T₀) × T / T₀ <strong id="vapor-mbl-detail-share">—</strong> kPa
+                                    (지금 증기 압력의 <strong id="vapor-mbl-detail-share-pct">—</strong> %)</span>
+                                <span class="vapor-mbl-formula">
+                                    P<sub>air</sub>(T) = (P₀ − P<sub>vap</sub>(T₀)) × T / T₀ (절대 온도),
+                                    P<sub>vap</sub>(T) = 전체 압력 − P<sub>air</sub>(T), T = 물 온도 (온도 센서 — 플라스크 속 물).
+                                    가정: T₀에서 플라스크 속 공기가 수증기로 포화, 부피·공기 양 일정(새지 않음), 기체 온도 = 물 온도.
+                                    식을 풀면 P<sub>vap</sub>(T) = (전체 압력 − P₀ × T / T₀) + P<sub>vap</sub>(T₀) × T / T₀ — 뒤의 항은 잰 값이 아니라
+                                    기준 표에서 옵니다 (기준 온도에서 멀수록 그 몫이 작아짐).
+                                    화면의 증기 압력은 최근 1초 평균, 기록값은 최근 5초 평균입니다.
+                                </span>
+                                <span class="vapor-mbl-formula">
+                                    '다 데워짐' 판정: 따뜻한 물로 옮긴 단계에서는 플라스크 속 물 온도가 더 오르지 않고 (1분에 +0.2 °C 이하)
+                                    센서 압력도 더 오르지 않을 때입니다 (최근 60초 기울기가 처음 0 이하가 됨, 또는 1분 변화가 +0.05 kPa 이하).
+                                    식히는 단계에서는 물 온도와 압력이 함께 멈출 때입니다 (1분에 ±0.2 °C · ±0.1 kPa 이하). 문턱은 잠정값입니다.
+                                </span>
+                            </div>
+                        </details>
+                    </div>
                 </aside>
             </div>
 

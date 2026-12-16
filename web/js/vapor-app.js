@@ -250,6 +250,7 @@ function initVaporApp(params) {
         graphTitle:       document.getElementById("vapor-graph-title"),
         graphViewPt:      document.getElementById("vapor-graph-view-pt"),
         graphViewLnp:     document.getElementById("vapor-graph-view-lnp"),
+        graphRef:         document.getElementById("vapor-graph-ref"),   // '기준 표 값 보기' 체크 (2026-12-16)
         ptNote:           document.getElementById("vapor-pt-graph-note"),
         lnpCanvas:        document.getElementById("vapor-lnp-graph-canvas"),
         lnpNote:          document.getElementById("vapor-lnp-graph-note"),
@@ -729,6 +730,15 @@ function initVaporApp(params) {
         pointsChanged();
     });
 
+    // '기준 표 값 보기' (2026-12-16) — 두 그래프(P–T·ln P–1/T) 같이. 처음 = 꺼짐 (새로 고침 때 브라우저가 체크를 되살리지 않게
+    // autocomplete="off" + 여기서 한 번 더 끔). 바꾸면 두 그래프를 다시 그림.
+    dom.graphRef.checked = false;
+    const refCurveOn = () => dom.graphRef.checked;
+    dom.graphRef.addEventListener("change", () => {
+        drawPTGraph();
+        drawLnPGraph();
+    });
+
     function drawPTGraph() {
         const W = ptGraph.W;   // 논리 크기 380×240 (캔버스 픽셀이 아님 — DPR 은 fit() 의 변환이 맡음)
         const H = ptGraph.H;
@@ -790,10 +800,11 @@ function initVaporApp(params) {
         ptCtx.fillText("P_vap (kPa)", 0, 0);
         ptCtx.restore();
 
-        // 기준 표 곡선 (점선) — 표가 그래프 T 범위보다 넓으므로 범위 안 첫 점에서 시작
+        // 기준 표 곡선 (점선) — 표가 그래프 T 범위보다 넓으므로 범위 안 첫 점에서 시작.
+        // '기준 표 값 보기'에 체크했을 때만 (2026-12-16 — 처음에는 학생 측정점만 보고, 비교할 때 켬)
         const liquid = (world?.liquidType) ?? dom.liquidTypeSel.value ?? "water";
         const tbl = cfg.liquids?.[liquid]?.p_vap_table_celsius_to_kpa;
-        if (Array.isArray(tbl) && tbl.length >= 2) {
+        if (refCurveOn() && Array.isArray(tbl) && tbl.length >= 2) {
             ptCtx.strokeStyle = "#94a3b8";
             ptCtx.setLineDash([4, 4]);
             ptCtx.lineWidth = 1.4;
@@ -939,10 +950,10 @@ function initVaporApp(params) {
         c.fillText("(P/kPa)", x0 + wLn, 0);
         c.restore();
 
-        // 기준 표 (회색 점선) — drawPTGraph 와 같은 표, 그래프 온도 범위 안의 행
+        // 기준 표 (회색 점선) — drawPTGraph 와 같은 표, 그래프 온도 범위 안의 행. '기준 표 값 보기'에 체크했을 때만 (2026-12-16)
         const liquid = (world?.liquidType) ?? dom.liquidTypeSel.value ?? "water";
         const tbl = cfg.liquids?.[liquid]?.p_vap_table_celsius_to_kpa;
-        if (Array.isArray(tbl) && tbl.length >= 2) {
+        if (refCurveOn() && Array.isArray(tbl) && tbl.length >= 2) {
             c.strokeStyle = "#94a3b8";
             c.setLineDash([4, 4]);
             c.lineWidth = 1.4;

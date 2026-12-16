@@ -3269,7 +3269,8 @@ body[data-page="vapor"] .vapor-guard-inline {
 }
 body[data-page="vapor"] .vapor-help-inline {
     margin: 0;
-    flex: 1 1 auto;
+    flex: 1 1 260px;     /* 2026-12-16 — 긴 안내(센서 모드)도 버튼 옆에서 줄을 바꿈 (전: auto — 버튼 아래 새 줄로 내려가 위 상자가 높아짐) */
+    min-width: 0;
     font-size: 12px;     /* 10px #94a3b8 (대비 2.56:1) → 12px #475569 (약 7.6:1) — 센서 절차 안내가 읽히게 (ux-8) */
     color: #475569;
 }
@@ -3456,6 +3457,16 @@ body[data-page="vapor"] .vapor-canvas-container canvas {
     display: block;
     max-width: 100%;
     height: auto !important;
+}
+/* 센서 모드 입자 그림 (2026-12-16) — 시뮬레이션 모드와 같은 크기이되 짧은 화면에서는 첫 화면에 바닥(물 표면)까지 들어오게
+   높이를 화면 높이에 맞춤 (위 상자·범례 ≈ 350 px). 칸 높이도 그림 높이까지만 (그림 최대 480 px — 위아래 빈자리를 두지 않음).
+   width:auto — p5 가 붙이는 style width 를 풀어 줄어들 때 가로세로 비가 그대로 */
+body[data-page="vapor"] .vapor-mbl-flask .vapor-canvas-container {
+    max-height: min(480px, max(270px, calc(100vh - 350px)));
+}
+body[data-page="vapor"] .vapor-mbl-flask .vapor-canvas-container canvas {
+    width: auto !important;
+    max-height: min(480px, max(270px, calc(100vh - 350px)));
 }
 body[data-page="vapor"] .vapor-canvas-placeholder {
     color: #94a3b8;
@@ -3980,8 +3991,11 @@ body[data-page="vapor"] .vapor-src-flag {
 }
 
 /* ========== Vernier 센서 패널 (vapor-mbl.js, 📡 Vernier 센서 모드) ==========
-   2026-12-11 개편 — 단계 막대 / [왼쪽] 플라스크 속 입자·온도·데우기 막대·압력 막대 | [오른쪽] '지금 할 일'·버튼·온도·측정값 /
-   아래 센서 압력–시간 그래프. 넓은 화면은 두 칸, 760 px 이하는 한 줄로 쌓음 (맨 아래 @media). 기기 색 이름은 쓰지 않음 (키트마다 다름) */
+   2026-12-16 — 시뮬레이션 모드와 같은 틀: [위] 단계 막대 · '지금 할 일'과 버튼 · 마무리 점검 · 센서 연결 (흰 상자 하나) /
+   [가운데] .vapor-top-row — 왼쪽 .vapor-sim-region 입자 그림 (시뮬레이션 모드와 같은 폭 규칙, 높이는 창에 맞춤) + 그 아래 준비 점검 · 교사용 |
+   오른쪽 .vapor-cards-region 카드 두 장 ('온도와 증기 압력' — 물 온도 · 증기 압력 압력계 · 센서 압력 · 압력 막대 /
+   '입자 모형의 증발·응축 속도 (센서가 잰 값 아님)') / [아래] 센서 압력–시간 그래프. 좁은 화면의 줄바꿈은 시뮬레이션 모드의 반응형 규칙 그대로 (아래 'Vapor 페이지 반응형').
+   (2026-12-11 개편 — 단계 막대 / [왼쪽] 플라스크 속 | [오른쪽] '지금 할 일' 카드 — 은 이 틀로 바뀜.) 기기 색 이름은 쓰지 않음 (키트마다 다름) */
 /* hidden 속성 = 항상 숨김 (display 를 지정한 요소에서도) */
 body[data-page="vapor"] [hidden] {
     display: none !important;
@@ -3990,11 +4004,87 @@ body[data-page="vapor"] .vapor-mbl-panel {
     display: flex;
     flex-direction: column;
     gap: 12px;
+    min-width: 0;
+}
+/* 위 흰 상자 — 단계 막대 · '지금 할 일' + 그 단계의 버튼 · 안내 · 센서 연결 (시뮬레이션 모드 '실험 설정' 상자와 같은 꼴) */
+body[data-page="vapor"] .vapor-mbl-guide,
+body[data-page="vapor"] .vapor-mbl-graph {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
     padding: 12px 14px;
     background: #fff;
     border-radius: 6px;
     box-shadow: 0 1px 3px rgba(0,0,0,0.05);
     min-width: 0;
+}
+/* 위 상자를 낮게 (2026-12-16 — 입자 그림이 첫 화면에 바닥까지 들어오게). 줄 사이 간격은 margin-top 으로 — 비어 있는
+   오류·안내 칸이 자리를 차지하지 않게. 두 센서가 연결돼 '센서 연결'이 접히면 그 요약 한 줄은 단계 막대 오른쪽
+   (보이는 자리만 바꿈 — DOM 순서·Tab 순서는 그대로). 펼쳐 있을 때(연결 전·빠짐)는 '지금 할 일' 아래 */
+body[data-page="vapor"] .vapor-mbl-guide {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 16px;
+}
+body[data-page="vapor"] .vapor-mbl-guide > * {
+    flex: 1 1 100%;
+    min-width: 0;
+    order: 3;
+    margin-top: 8px;
+}
+body[data-page="vapor"] .vapor-mbl-guide > .vapor-mbl-steps {
+    flex: 1 1 auto;
+    order: 1;
+    margin-top: 0;
+}
+body[data-page="vapor"] .vapor-mbl-guide > .vapor-mbl-sensors:not([open]) {
+    flex: 0 1 auto;
+    order: 2;
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+}
+body[data-page="vapor"] .vapor-mbl-guide > .vapor-mbl-sensors[open] {
+    order: 4;
+}
+body[data-page="vapor"] .vapor-mbl-guide > .vapor-mbl-error:empty,
+body[data-page="vapor"] .vapor-mbl-guide > .vapor-mbl-notes:not(:has(> :not([hidden]))) {
+    margin-top: 0;
+}
+body[data-page="vapor"] .vapor-mbl-guide > .vapor-mbl-note-close {
+    flex: 0 0 auto;
+}
+body[data-page="vapor"] .vapor-mbl-guide-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
+}
+body[data-page="vapor"] .vapor-mbl-guide-row > .vapor-mbl-next {
+    flex: 1 1 420px;
+    min-width: 0;
+}
+body[data-page="vapor"] .vapor-mbl-guide-row > .vapor-mbl-actions {
+    flex: 0 1 auto;
+}
+/* 입자 그림 아래 — 준비 점검 · 교사용 나란히 (오른쪽 카드가 입자 그림보다 길어 생기는 빈자리, 좁으면 위아래로) */
+body[data-page="vapor"] .vapor-mbl-extras {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 10px 24px;
+    padding-top: 10px;
+    border-top: 1px solid #e2e8f0;
+}
+body[data-page="vapor"] .vapor-mbl-extras > details {
+    flex: 1 1 300px;
+    min-width: 0;
+    margin: 0;
+}
+body[data-page="vapor"] .vapor-mbl-extras > .vapor-mbl-checklist {
+    padding-top: 0;
+    border-top: 0;
 }
 /* 단계 막대 — 지금 단계 = 굵은 테두리, 끝난 단계 = ✓ (색만이 아니라 표시로) */
 body[data-page="vapor"] .vapor-mbl-steps {
@@ -4032,31 +4122,81 @@ body[data-page="vapor"] .vapor-mbl-steps li[data-state="current"] {
 body[data-page="vapor"] .vapor-mbl-steps li[data-state="current"]::before {
     content: "▶ ";
 }
-/* 두 칸 — 왼쪽 플라스크 속, 오른쪽 '지금 할 일' 카드.
-   2026-12-12: 칸 폭이 두 칸(440 + 14 + 360 = 814 px)에 모자라 줄바꿈되면 카드를 먼저 (아래 @container) — 뷰포트가 아니라
-   이 칸의 폭으로 판단 (AI 튜터 창을 열면 뷰포트가 넓어도 칸이 좁아짐 — 1280 px·튜터 열림에서 '지금 할 일'이 첫 화면 아래로 밀렸음) */
-body[data-page="vapor"] .vapor-mbl-main {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 14px;
-    container-type: inline-size;
-    container-name: vapor-mbl-main;
-}
-body[data-page="vapor"] .vapor-mbl-flask {
-    flex: 1 1 440px;
-    min-width: 0;
+/* 가운데 두 칸 = 시뮬레이션 모드와 같은 class (.vapor-top-row · .vapor-sim-region · .vapor-cards-region · .vapor-card) —
+   크기·줄바꿈은 그 규칙 그대로. 여기는 센서 모드에서 다른 점만 (2026-12-16 — 전: 왼쪽 440 px 이상 · 오른쪽 '지금 할 일' 카드 360–600 px,
+   칸 폭 814 px 미만이면 카드를 먼저 — '지금 할 일'은 이제 위 상자에 있어 첫 화면 위쪽에 늘 보임) */
+body[data-page="vapor"] .vapor-mbl-card {
+    min-height: 0;                 /* 시뮬레이션 카드의 높이 맞춤(408·360 px)은 쓰지 않음 — 내용 높이대로 */
+    flex: 0 0 auto;
     display: flex;
     flex-direction: column;
     gap: 8px;
 }
-body[data-page="vapor"] .vapor-mbl-card {
-    flex: 1 1 360px;
-    max-width: 600px;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
+body[data-page="vapor"] .vapor-mbl-card-tp .vapor-mbl-block {
+    padding-top: 0;
+    border-top: 0;
+}
+body[data-page="vapor"] .vapor-mbl-card-tp .vapor-tp-divider {
+    margin: 2px 0;
+}
+/* 물 온도 — 큰 숫자 (시뮬레이션 카드의 온도 입력 칸 자리) */
+body[data-page="vapor"] .vapor-mbl-readout-big strong {
+    font-size: 28px;
+    line-height: 1.1;
+}
+/* 증기 압력 압력계 — 시뮬레이션 카드와 같은 SVG, 숫자는 HTML (#vapor-mbl-pvap — 화면 낭독기·시험이 읽음) 을 호 안에 겹침.
+   상자 높이 = SVG 높이 (align-self) 라 % 위치가 시뮬레이션 압력계 숫자 자리 (viewBox y ≈ 92 / 120) 와 맞음 */
+body[data-page="vapor"] .vapor-tp-pressure-left.vapor-mbl-gauge {
+    display: block;
+    position: relative;
+    align-self: center;
+}
+body[data-page="vapor"] .vapor-mbl-gauge > svg {
+    display: block;
+    margin: 0 auto;
+}
+body[data-page="vapor"] .vapor-mbl-gauge-readout {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 52%;
+    text-align: center;
+    pointer-events: none;
+    white-space: nowrap;
+}
+body[data-page="vapor"] .vapor-mbl-gauge-readout strong {
+    display: inline-block;
+    padding: 0 4px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.88);
+    font-family: ui-monospace, "Courier New", monospace;
+    font-size: 20px;
+    font-weight: 700;
+    color: #0f172a;
+    font-variant-numeric: tabular-nums;
+}
+body[data-page="vapor"] .vapor-mbl-gauge-unit {
+    margin-left: 2px;
+    font-size: 10px;
+    color: #64748b;
+}
+body[data-page="vapor"] #vapor-mbl-gauge-needle {
+    transition: transform 0.2s ease-out;
+}
+/* 센서 압력 — 시뮬레이션 카드의 '확정 시각' 검은 칸과 같은 꼴 */
+body[data-page="vapor"] .vapor-mbl-ptotal-box .vapor-tp-clock-value {
+    font-size: 19px;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+}
+body[data-page="vapor"] .vapor-mbl-ptotal-box .vapor-tp-clock-value small {
+    margin-left: 3px;
+    font-size: 10px;
+    font-weight: 400;
+    letter-spacing: 0;
+}
+body[data-page="vapor"] .vapor-mbl-pressure-right .vapor-mbl-ptotal-rise {
+    text-align: center;
 }
 body[data-page="vapor"] .vapor-mbl-flask-head {
     display: flex;
@@ -4075,10 +4215,8 @@ body[data-page="vapor"] .vapor-mbl-flask-sub {
     font-size: 12px;
     color: #475569;
 }
-/* 입자 그림 — 800×480 비율, 넓은 화면에서도 480 px 까지 (높이 288 — 압력 막대·입자 수 그래프가 첫 화면에 보이게. 2026-12-12: 640 → 480) */
+/* 입자 그림 — 시뮬레이션 모드와 같은 .vapor-canvas-container 규칙 (2026-12-16 — 전: 480 px 까지로 줄임, 2026-12-12 640 → 480) */
 body[data-page="vapor"] .vapor-mbl-canvas-ct {
-    max-width: 480px;
-    margin: 0 auto;
     box-sizing: border-box;
 }
 body[data-page="vapor"] .vapor-mbl-canvas-ct .vapor-canvas-placeholder {
@@ -4290,9 +4428,16 @@ body[data-page="vapor"] .vapor-mbl-sensors-sum-item[data-state="on"] { color: #1
 body[data-page="vapor"] .vapor-mbl-sensors-sum-item[data-state="warn"] { color: #b91c1c; }
 body[data-page="vapor"] .vapor-mbl-sensors-body {
     display: flex;
-    flex-direction: column;
-    gap: 6px;
+    flex-wrap: wrap;               /* 두 센서 줄을 나란히 (좁으면 위아래로 — 2026-12-16, 위 상자가 넓어짐) */
+    gap: 6px 28px;
     margin-top: 6px;
+}
+body[data-page="vapor"] .vapor-mbl-sensors-body > .vapor-mbl-device-row {
+    flex: 1 1 420px;
+    min-width: 0;
+}
+body[data-page="vapor"] .vapor-mbl-sensors-body > .vapor-mbl-error {
+    flex: 1 1 100%;
 }
 body[data-page="vapor"] .vapor-mbl-device-name {
     font-size: 12px;
@@ -4594,13 +4739,9 @@ body[data-page="vapor"] .vapor-mbl-btn.is-next:not(:disabled) {
         animation: none;
     }
 }
-/* 센서 압력–시간 그래프 (최근 10분) */
+/* 센서 압력–시간 그래프 (최근 10분) — 흰 상자 (위 .vapor-mbl-guide 와 같은 규칙, 2026-12-16 — 전: 패널 안 윗줄로 나눔) */
 body[data-page="vapor"] .vapor-mbl-graph {
-    display: flex;
-    flex-direction: column;
     gap: 6px;
-    padding-top: 10px;
-    border-top: 1px solid #e2e8f0;
 }
 body[data-page="vapor"] .vapor-mbl-graph-head {
     display: flex;
@@ -4624,24 +4765,13 @@ body[data-page="vapor"] .vapor-mbl-graph-canvas {
     border-radius: 4px;
     background: #fff;
 }
-/* 두 칸이 한 줄에 들어가지 않으면 (칸 폭 < 440 + 14 + 360 = 814 px) 위아래로 쌓음 — '지금 할 일' 카드가 먼저, 입자 그림은 그 아래.
-   2026-12-12: 전에는 뷰포트 760 px 이하에서만 카드를 먼저 놓아, 그보다 넓은 창에서 AI 튜터 창을 열면 카드가 높이 약 930 px 인
-   플라스크 칸 아래로 내려갔음 (1280×800·튜터 열림에서 '지금 할 일' y 1199 — handoff 측정). 크롬·엣지 105 이상 (앱은 원래 크롬·엣지용) */
-@container vapor-mbl-main (width < 814px) {
-    body[data-page="vapor"] .vapor-mbl-main > .vapor-mbl-card {
-        order: -1;
-        max-width: none;
-        flex-basis: auto;
-        width: 100%;
-    }
-    body[data-page="vapor"] .vapor-mbl-main > .vapor-mbl-flask {
-        flex-basis: auto;
-        width: 100%;
-    }
-}
-/* 좁은 화면 (≤ 760 px) — 여백·단계 막대·그래프 높이 (두 칸 쌓기는 위 @container) */
+/* 두 칸 쌓기는 시뮬레이션 모드와 같은 반응형 규칙 (아래 'Vapor 페이지 반응형' — 2026-12-16. 전: 칸 폭 814 px 미만이면 '지금 할 일' 카드를
+   먼저 놓는 @container — '지금 할 일'이 위 상자로 옮겨 필요 없어짐) */
+/* 좁은 화면 (≤ 760 px) — 여백·단계 막대·그래프 높이 */
 @media (max-width: 760px) {
-    body[data-page="vapor"] .vapor-mbl-panel {
+    body[data-page="vapor"] .vapor-mbl-guide,
+    body[data-page="vapor"] .vapor-mbl-extras,
+    body[data-page="vapor"] .vapor-mbl-graph {
         padding: 10px;
     }
     body[data-page="vapor"] .vapor-mbl-steps li {
@@ -4728,6 +4858,10 @@ body[data-page="vapor"] .vapor-mbl-graph-canvas {
         align-items: flex-start;
         gap: 6px;
     }
+    /* 세로로 쌓을 때는 글 높이만큼 (2026-12-16 — 위의 flex-basis 260px 가 세로 높이가 되지 않게) */
+    body[data-page="vapor"] .vapor-help-inline {
+        flex: 0 0 auto;
+    }
     body[data-page="vapor"] .vapor-mode-toggle {
         flex-wrap: wrap;
     }
@@ -4767,6 +4901,43 @@ body[data-page="vapor"] .vapor-graph-header h3 {
 body[data-page="vapor"] .vapor-graph-view-toggle {
     display: flex;
     gap: 4px;
+}
+/* 2026-12-16 — 그래프 머리 오른쪽: '기준 표 값 보기' 체크 + [P–T]·[ln P–1/T] (좁으면 줄바꿈) */
+body[data-page="vapor"] .vapor-graph-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px 10px;
+}
+body[data-page="vapor"] .vapor-graph-ref-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px 2px 6px;
+    border: 1px dashed #94a3b8;     /* 회색 점선 = 그래프의 기준 표 곡선과 같은 모양 */
+    border-radius: 4px;
+    background: #fff;
+    color: #475569;
+    font-size: 11px;
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+}
+body[data-page="vapor"] .vapor-graph-ref-toggle:hover {
+    background: #f1f5f9;
+}
+body[data-page="vapor"] .vapor-graph-ref-toggle input {
+    margin: 0;
+    width: 13px;
+    height: 13px;
+    cursor: pointer;
+}
+body[data-page="vapor"] .vapor-graph-ref-toggle:has(input:checked) {
+    background: #f1f5f9;
+    border-style: solid;
+    color: #1e293b;
+    font-weight: 600;
 }
 body[data-page="vapor"] .vapor-graph-view-btn {
     padding: 3px 8px;

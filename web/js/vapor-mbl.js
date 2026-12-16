@@ -1219,25 +1219,30 @@ function vaporMblLogState({ live, hasBaseline, recordedHere, noRise, readiness }
 
 // 화면의 '증기 압력 (측정)' 칸과 압력 막대가 무엇을 보일지 (2026-12-12 — 화면은 잰 값만: 센서 압력으로 계산한 플라스크 속 온도·
 // '압력이 거의 오르지 않음' 같은 판정은 쓰지 않음. 0 보다 작은 값도 잰 그대로 보임).
+// 2026-12-16: 계산한 증기 압력은 늘 보임 — 데워지는·식는 중과 마무리 점검 차례에도 '—'로 가리지 않고 지금 값 + 옆 글
+// ('데워지는 중 — 아직 변하는 값' · '식는 중 — 아직 변하는 값'). 전: '—' + '다 데워지면 표시'·'다 식으면 표시'·'마무리 점검 중에는 표시 안 함'.
 //   number: "live"     지금 값 (센서 압력 − P_air(물 온도))
-//           "hidden"   숫자 대신 '—' + note (다 데워지기·식기 전 · 온도계 모드의 정점 뒤 지금 온도계 값을 넣기 전 · 마무리 점검 차례)
-//           "recorded" 기록한 값 (온도계 모드 — 기록 뒤 물이 식어도 적용한 온도는 그대로라 지금 값이 어긋남)
+//           "changing" 지금 값 + note (새 단계에서 아직 기록하지 않았고 물이 데워지거나 식는 중 — 다 데워지기·식기 전이라 아직 변함)
+//           "hidden"   숫자 대신 '—' + note (온도계 모드의 정점 뒤 지금 온도계 값을 넣기 전 — 온도계 모드는 2026-12-12 2차에 없앰, 갈래만 남음)
+//           "recorded" 기록한 값 (온도계 모드 — 기록 뒤 물이 식어도 적용한 온도는 그대로라 지금 값이 어긋남. 같은 까닭으로 더 나오지 않음)
 //   bar:    "measure"  공기 몫 = P_air(물 온도), 수증기 몫 = 센서 압력 − 공기 몫 (0 이상일 때만)
 //           "total"    나누지 않음 (기준 전 · 온도계 모드에서 다 데워지기 전 — 적용한 온도는 다 데워진 뒤의 온도 · 수증기 몫이 0 보다 작음)
-//   온도 센서는 플라스크 속 물 온도를 직접 재므로 데우는 중에도 막대를 나눔 (숫자는 다 데워진 뒤에 — 한 번에 하나)
+//   온도 센서는 플라스크 속 물 온도를 직접 재므로 데우는 중에도 막대를 나눔 (막대의 수증기 몫 = 증기 압력 칸의 숫자)
 // s = { hasBaseline, live, readiness, source, heatingStep (peak.dir > 0), recordedHere, bathKnown, P_vap_kPa, tempDir, closingNear }
+//   closingNear (마무리 점검 차례) 는 더 쓰지 않음 — 그때도 식히는 단계라 아래 규칙대로 (인자는 호환을 위해 받음)
 function vaporMblPvapView(s) {
     const st = s.readiness ? s.readiness.state : "unknown";
     if (!s.hasBaseline || !s.live) return { number: "live", note: "", bar: "total", barNote: "" };
     const sensorT = s.source === "sensor";
     const splitOk = Boolean(s.bathKnown) && Number.isFinite(s.P_vap_kPa) && s.P_vap_kPa >= 0;
     const bar = (allow) => ({ bar: allow && splitOk ? "measure" : "total", barNote: "" });
-    // 마무리 점검 중에는 숫자를 가리고 막대도 나누지 않음 — 수증기 몫을 막대로 보이면 숫자를 가린 뜻이 없음 (2026-12-12 §6.3 (c)⑥)
-    if (s.closingNear) return { number: "hidden", note: "마무리 점검 중에는 표시 안 함", ...bar(false) };
     const stepped = Boolean(s.heatingStep) || s.tempDir < 0 || s.tempDir > 0;
     if (stepped && !s.recordedHere && (st === "heating" || st === "cooling" || st === "settling")) {
         const cooling = st === "cooling" || (!s.heatingStep && s.tempDir < 0);
-        return { number: "hidden", note: cooling ? "다 식으면 표시" : "다 데워지면 표시", ...bar(sensorT) };
+        if (sensorT) {
+            return { number: "changing", note: cooling ? "식는 중 — 아직 변하는 값" : "데워지는 중 — 아직 변하는 값", ...bar(true) };
+        }
+        return { number: "hidden", note: cooling ? "다 식으면 표시" : "다 데워지면 표시", ...bar(false) };
     }
     if (!sensorT && s.recordedHere) return { number: "recorded", note: "기록한 값", ...bar(true) };
     if (!sensorT && stepped) return { number: "hidden", note: "지금 온도계 값을 넣으면 계산", ...bar(false) };
@@ -1280,9 +1285,11 @@ function vaporMblPressureBar(s) {
     const split = (s.baseline && view.bar === "measure") ? vaporMblPressureSplit({
         baseline: s.baseline, P_total_kPa: P, T_bath: s.T_bath, bar: "measure",
     }) : null;
+    // 기준 뒤 나누지 않음 = 증기 압력이 0 보다 작음 · 물 온도를 모름 (2026-12-16 — 증기 압력 숫자는 늘 보이므로 괄호 끝을
+    // '증기 압력이 표시되면 …' → '증기 압력이 0 이상이 되면 …')
     if (!split) {
         return none(s.baseline
-            ? `센서 압력 ${P.toFixed(1)} kPa (공기 + 수증기 — 증기 압력이 표시되면 두 몫으로 나눠 보여 줍니다)`
+            ? `센서 압력 ${P.toFixed(1)} kPa (공기 + 수증기 — 증기 압력이 0 이상이 되면 두 몫으로 나눠 보여 줍니다)`
             : `센서 압력 ${P.toFixed(1)} kPa — ① 기준을 기록하면 공기 몫과 수증기 몫으로 나눠 보여 줍니다.`);
     }
     return { legend: split.legend, split, target_kPa: null, showTarget: false };
@@ -1777,6 +1784,7 @@ function initVaporMbl(deps) {
         minute:        $("vapor-mbl-minute"),
         pvap:          $("vapor-mbl-pvap"),
         pvapNote:      $("vapor-mbl-pvap-note"),
+        gaugeNeedle:   $("vapor-mbl-gauge-needle"),   // 증기 압력 압력계 바늘 (시뮬레이션 모드 압력계와 같은 꼴 — 2026-12-16)
         baselineInfo:  $("vapor-mbl-baseline-info"),
         recordInfo:    $("vapor-mbl-record-info"),
         warn:          $("vapor-mbl-warn"),
@@ -1925,6 +1933,15 @@ function initVaporMbl(deps) {
     }
     function setHidden(el, hidden) {
         if (el.hidden !== hidden) el.hidden = hidden;
+    }
+    // 증기 압력 압력계 바늘 — 시뮬레이션 모드 압력계와 같은 눈금 (0–30 kPa → −90°…+90°, 범위 밖은 끝에 멈춤. 값이 없으면 0)
+    let gaugeAngle = null;
+    function setGauge(p) {
+        const angle = Number.isFinite(p) ? Math.max(-90, Math.min(90, (p / 30) * 180 - 90)) : -90;
+        const a = Math.round(angle * 10) / 10;
+        if (a === gaugeAngle) return;
+        gaugeAngle = a;
+        dom.gaugeNeedle.style.transform = `rotate(${a}deg)`;
     }
 
     // ── 초점 ──
@@ -2832,7 +2849,7 @@ function initVaporMbl(deps) {
         setText(dom.ptotal, fmt(d.P_total_kPa));
         const riseText = (baseline && live) ? vaporMblRiseText(baseline, T, d.P_total_kPa) : "";
         last.riseText = riseText;
-        setText(dom.ptotalRise, riseText ? `· ${riseText}` : "");
+        setText(dom.ptotalRise, riseText || "");   // 센서 압력 칸 아래 한 줄 (2026-12-16 — 전: 같은 줄 '· 기준보다 …')
         setText(dom.btnBaseline, baseline ? "기준 다시 기록" : "① 실온 기준 기록");
         dom.btnBaseline.disabled = !live || T === null || (now - lastBaselineMs < VAPOR_MBL_RECORD_COOLDOWN_MS);
         // 기준 한 줄 — 마지막 기록 글과 같은 줄 (2026-12-12: 기록 시각·'압력이 일정할 때 기록'은 뺌. 압력이 일정하기 전에
@@ -2840,13 +2857,15 @@ function initVaporMbl(deps) {
         setText(dom.baselineInfo, baseline
             ? `기준 T₀ = ${baseline.T0_celsius} °C` + (baseline.stable ? "" : " · ⚠ 압력이 일정하기 전에 기록")
             : "");
-        // 증기 압력 (측정) — 화면의 증기 압력 숫자는 한 번에 하나 (vaporMblPvapView):
-        //   데워지는·식는 중에는 '—' (물 온도로 계산한 값은 그동안 뜻이 없음 — 막대는 온도 센서 값으로 나눔, vaporMblPvapView),
-        //   그 밖에는 지금 값. 이론값과의 차이는 쓰지 않음 (2026-12-12 — AI 튜터 맥락에만).
+        // 증기 압력 (측정) — 늘 지금 값 (2026-12-16 — 전: 데워지는·식는 중에는 '—'). 데워지는·식는 중에는 옆 글
+        //   '데워지는 중 — 아직 변하는 값'·'식는 중 — 아직 변하는 값' (vaporMblPvapView "changing" — 숫자는 흐리게 하지 않음).
+        //   이론값과의 차이는 쓰지 않음 (2026-12-12 — AI 튜터 맥락에만). 압력계 바늘도 같은 값 (0–30 kPa)
         let pvapText = fmt(d.P_vap_kPa);
         let pvapNote = "";
         let pvapDim = false;
-        if (view.number === "hidden") {
+        if (view.number === "changing") {
+            pvapNote = view.note;
+        } else if (view.number === "hidden") {
             pvapText = "—";
             pvapNote = view.note;
         } else if (view.number === "recorded") {
@@ -2861,6 +2880,7 @@ function initVaporMbl(deps) {
         setText(dom.pvap, pvapText);
         dom.pvap.classList.toggle("is-settling", pvapDim);
         setText(dom.pvapNote, pvapNote);
+        setGauge(view.number === "hidden" ? null : view.number === "recorded" ? (recordedStep ? recordedStep.P : null) : d.P_vap_kPa);
         // 그 온도의 기준 표 값은 화면 숫자로 쓰지 않음 (2026-12-12 — P–T 그래프의 회색 점선·교사용 세부값·AI 튜터 맥락에만)
         dom.btnRecord.disabled = !live || T === null || !baseline || (now - lastRecordMs < VAPOR_MBL_RECORD_COOLDOWN_MS);
 
@@ -3044,7 +3064,7 @@ function initVaporMbl(deps) {
 
     // AI 튜터 맥락 — 학생 화면에 보이는 값과 글 (vapor-tutor.js vaporBuildSystemPrompt 의 [현재 센서 측정 상태]가 읽음).
     // T_celsius = 물 온도 (온도 센서 — 플라스크 속 물, 연결 안 됨·끊김이면 null). 공기 분압 수치는 넣지 않음 (화면에서는 접힌 '교사용: 보정 세부값'에만).
-    // P_vap_kPa 는 화면의 '증기 압력 (측정)' 칸과 같은 값 — 화면이 '—' 인 동안(데워지는·식는 중)은 null (pvapShown 이 말함).
+    // P_vap_kPa 는 화면의 '증기 압력 (측정)' 칸과 같은 값 — 데워지는·식는 중에도 지금 값 (pvapShown "changing" — 2026-12-16, 전: null).
     // 2026-12-12 2차: 온도계 모드 없앰 — T_source 는 늘 "sensor", 온도계 확인 칸(confirming)은 없앰. tempConnected 를 더함.
     // 필드를 더하거나 뜻을 바꾸면 tools/tutor-eval/sensor-screen.cjs·eval.cjs vaporCtx(점검 시나리오용 사본)도 맞출 것.
     function getContext() {
@@ -3070,7 +3090,7 @@ function initVaporMbl(deps) {
             tempConnected: tConnected,                      // 온도 센서가 연결돼 있음 (값이 끊겨도 연결은 그대로일 수 있음 — T_celsius 가 null)
             T_flask_celsius: d.T_flask_celsius,
             // ── 2단계 ──
-            pvapShown: shown,                               // "live" | "hidden" | "recorded"
+            pvapShown: shown,                               // "live" | "changing" (지금 값 + '데워지는 중 — 아직 변하는 값' 등, 2026-12-16) | "hidden" | "recorded" (뒤 둘은 온도계 모드 갈래 — 더 나오지 않음)
             heatState: last.readiness.state,                // vaporMblWaterReadiness (2026-12-12): "heating" | "cooling" | "settling" | "ready" | "unknown" ("stalled" 없음)
             heatRule: last.readiness.rule || null,          // heating = "temp" · 데우는 단계의 ready = "peak" | "plateau" | "flat" · 식히는 단계의 ready = "flat"
             peak: baseline ? {

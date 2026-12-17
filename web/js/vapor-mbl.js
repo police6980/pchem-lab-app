@@ -7,8 +7,8 @@
 // 같은 방식 — 물 온도 상한 60 °C, 직접 가열하지 않음):
 //   물을 조금(약 10 mL) 넣은 삼각 플라스크를 센서의 고무마개로 막고, 온도 센서 끝을 플라스크 속 물에 넣는다.
 //   ① 실온 물에 담가 물 온도와 압력이 멈추면 그때 온도 T₀ 와 전체 압력 P₀ 를 기준으로 기록한다.
-//   ② 지금보다 따뜻한 물(40 °C 이상 권장 · 60 °C 이하)에 담그고, 물 온도와 압력이 더 오르지 않으면 그 순간의 물 온도로
-//      기록한다. 다음 측정은 앞 측정점보다 5 °C 이상 높게 권장 — 정해 둔 수조 온도는 없음. 측정점 3개 이상 권장 (ln P–1/T).
+//   ② 지금보다 따뜻한 물(35–50 °C 권장 · 60 °C 이하)에 담그고, 물 온도와 압력이 더 오르지 않으면 그 순간의 물 온도로
+//      기록한다. 다음 측정은 앞 측정점보다 5 °C 이상 높게 · 50 °C까지 권장 — 정해 둔 수조 온도는 없음. 측정점 3개 이상 권장 (ln P–1/T).
 //   ③ (선택) 기준 온도 근처(T₀ ± 2 °C) 물로 되돌려 [마무리 점검] — 공기 양·부피가 그대로였는지 본다.
 //
 // 보정 (P_ref = 기준 증기 압력 표 params.vapor.liquids.<액체>.p_vap_table_celsius_to_kpa, 온도는 절대 온도):
@@ -75,7 +75,14 @@ const VAPOR_MBL_NO_RISE_MIN_DT_C   = 10;
 const VAPOR_MBL_NO_RISE_FRACTION   = 0.3;
 const VAPOR_MBL_NO_RISE_SAME_KPA   = 0.5; // 진단 문구용 (판정에는 안 씀) — 기준과 이보다 덜 다르면 '아직 기준과 같습니다'
 // 2026-12-12 실측 뒤 개편 — 정해 둔 수조 온도(40·50·60 °C)를 없앰 (물이 식어 그 온도를 맞추기 어려움). 모두 잠정값 — 실측으로 조정.
-const VAPOR_MBL_WARM_HINT_C        = 40;  // 첫 측정 안내의 권장 온도 '40 °C 이상 권장' (목표 온도가 아님 — 25–30 °C 는 공기 팽창에 가려짐)
+// 2026-12-16 2차 실측 뒤 첫 측정 권장 '40 °C 이상' → '35–50 °C' (60 °C 쯤 마개가 열림 · 35 °C 점의 기준 표 대비 비율이 40 °C 점과
+// 비슷 — docs/17 §24.6). 상한 60 °C(VAPOR_MBL_BATH_MAX_C)는 그대로.
+const VAPOR_MBL_WARM_HINT_C        = 35;  // 첫 측정 안내 '35–50 °C 권장'의 아래 끝 (목표 온도가 아님 — 25–30 °C 는 공기 팽창에 가려짐)
+const VAPOR_MBL_WARM_HINT_MAX_C    = 50;  // 권장 위 끝 — 첫 측정 안내 '35–50 °C 권장', 다음 측정 안내 '50 °C까지 권장'
+// 끝 단계 — 기록한 측정점이 이 온도 이상이면 '지금 할 일'이 [측정점 CSV 저장]을 권함 (권장 위 끝 50 °C 에서 2 °C 안).
+// 35·40·45·50 °C 물로 잴 때 45 °C 물의 점(2차 실측 45.9 °C)에서 끝나지 않고 50 °C 물(50.5 °C)을 남김 (2026-12-16 2차 —
+// 같은 날 앞서 '기록 온도 + 5 °C > 50' 이었음: 45 °C 넘게 기록하면 끝 단계)
+const VAPOR_MBL_END_STAGE_C        = 48;
 const VAPOR_MBL_NEXT_GAP_HINT_C    = 5;   // 다음 측정 안내 '앞 측정점보다 5 °C 이상 높게 권장'
 const VAPOR_MBL_POINT_STEPS        = 3;   // 단계 막대의 측정 칸 수 (ln P–1/T 에는 측정점 3개 이상 권장 — 더 기록해도 됨)
 // 온도 센서 = 플라스크 속 물에 잠긴 온도 센서 (2026-12-12). 물 온도의 1분 변화가 이보다 작으면 '물 온도가 더 오르지 않음'
@@ -1518,11 +1525,20 @@ function vaporMblNextStep(s) {
             `(${s.T0} ± ${VAPOR_MBL_CLOSING_NEAR_C} °C)의 물에 담근 뒤 [마무리 점검]을 누르세요.${save}`, null,
             `물이 기준 온도보다 차갑습니다. 마무리 점검(선택)은 플라스크를 기준 때와 비슷한 온도의 물에 담근 뒤 [마무리 점검]을 누르세요.${save}`);
     }
-    // D7 (2026-12-12): 측정점이 하나뿐이면 '60 °C 아래에 한 점 더 남길 수 있게' — 실측은 44.7 → 57.3 °C 로 올려 세 번째 자리가 없었음
-    const warmText = (fromT, n = 0) => (fromT === null
-        ? `지금보다 따뜻한 물을 준비해 플라스크를 목까지 담그세요 (${VAPOR_MBL_WARM_HINT_C} °C 이상 권장 · ${MAX} °C 이하).`
-        : `앞 측정점(${fromT} °C)보다 따뜻한 물에 플라스크를 목까지 담그세요 (${VAPOR_MBL_NEXT_GAP_HINT_C} °C 이상 높게 권장 · ` +
-          (n === 1 && VAPOR_MBL_POINT_STEPS > 2 ? `${MAX} °C 아래에 한 점 더 남길 수 있게).` : `${MAX} °C 이하).`));
+    // D7 (2026-12-12): 측정점이 하나뿐이면 '… 아래에 한 점 더 남길 수 있게' — 실측은 44.7 → 57.3 °C 로 올려 세 번째 자리가 없었음.
+    // 2026-12-16: 그 자리와 끝 단계(아래 Trec 조건)를 상한 60 °C 대신 권장 위 끝 50 °C(VAPOR_MBL_WARM_HINT_MAX_C)로 —
+    // 2차 실측에서 60 °C 쯤 마개가 열림 (docs/17 §24.6). 상한 60 °C 안내·경고는 그대로. 끝 단계 = 기록 온도 48 °C 이상
+    // (VAPOR_MBL_END_STAGE_C — 2026-12-16 2차)
+    const TOP = VAPOR_MBL_WARM_HINT_MAX_C;
+    const warmText = (fromT, n = 0) => {
+        if (fromT === null) return `지금보다 따뜻한 물을 준비해 플라스크를 목까지 담그세요 (${VAPOR_MBL_WARM_HINT_C}–${TOP} °C 권장 · ${MAX} °C 이하).`;
+        const lead = `앞 측정점(${fromT} °C)보다 따뜻한 물에 플라스크를 목까지 담그세요 (`;
+        // 앞 측정점이 권장 위 끝 가까이 (45 °C 넘게 — 48 °C 이상을 기록한 직후라면 끝 단계) — '5 °C 이상 높게'는 50 °C 를 넘으므로 빼고 범위만
+        if (fromT + VAPOR_MBL_NEXT_GAP_HINT_C > TOP) return lead + `${TOP} °C까지 권장 · ${MAX} °C 이하).`;
+        return lead + (n === 1 && VAPOR_MBL_POINT_STEPS > 2
+            ? `${VAPOR_MBL_NEXT_GAP_HINT_C} °C 이상 높게 권장 · ${TOP} °C 아래에 한 점 더 남길 수 있게).`
+            : `${VAPOR_MBL_NEXT_GAP_HINT_C} °C 이상 높게 · ${TOP} °C까지 권장 · ${MAX} °C 이하).`);
+    };
     // 아직 기준 물 그대로 (또는 앞 측정점 뒤 새 단계 전) — 따뜻한 물로 옮길 차례 (처음부터 다시 할 필요 없음)
     if (!s.recordedHere && !(s.tempDir > 0) && !(s.tempDir < 0)) {
         const lastT = Number.isFinite(s.lastT) ? s.lastT : null;
@@ -1536,8 +1552,9 @@ function vaporMblNextStep(s) {
         const head = `${Trec} °C 기록 완료 (센서 측정점 ${n}개). `;
         const more = n < VAPOR_MBL_POINT_STEPS ? ` ln P–1/T 그래프에는 측정점 ${VAPOR_MBL_POINT_STEPS}개 이상을 권합니다.` : "";
         const save = s.exported ? " 측정점 CSV를 저장했습니다." : " 다 쟀으면 [측정점 CSV 저장]을 누르세요.";
-        if (Trec + VAPOR_MBL_NEXT_GAP_HINT_C > MAX) {
-            // 더 따뜻한 물이 없음 — 측정점이 모자라면 식혀서 한 점 더 (정해 둔 온도 없이 길만, D7). 식혀 재는 점은 기준 온도보다 따뜻해야 함
+        if (Trec >= VAPOR_MBL_END_STAGE_C) {
+            // 권장 위 끝(50 °C) 가까이까지 기록함 (2026-12-16 2차 — 같은 날 앞서 '+ 5 °C > 50', 그 전: '+ 5 °C > 60') — 측정점이 모자라면 식혀서 한 점 더
+            // (정해 둔 온도 없이 길만, D7). 식혀 재는 점은 기준 온도보다 따뜻해야 함
             const cool = !more ? ""
                 : n >= 2 ? " 기록한 두 온도 사이의 물로 옮겨 식혀 한 번 더 기록할 수 있습니다."
                 : " 기준 온도와 기록한 온도 사이의 물로 옮겨 식혀 한 번 더 기록할 수 있습니다.";
@@ -2923,9 +2940,9 @@ function initVaporMbl(deps) {
 
         // ── 마무리 점검 (선택) (T0·nearT0·closingNear 는 위 증기 압력 칸 앞에서 셈) ──
         // 2026-12-12: 데우며 재는 동안에는 숨김 — 측정점을 기록한 뒤 '지금 할 일'이 마무리 점검을 권하는 끝 단계
-        // (가장 따뜻한 측정점을 기록함 — vaporMblNextStep 의 끝 조건과 같음), 플라스크를 식히는 물로 옮긴 뒤, 점검 결과가 있을 때만 보임
+        // (가장 따뜻한 측정점을 기록함 — vaporMblNextStep 의 끝 조건과 같음: 2026-12-16 부터 기록 온도 48 °C 이상 `VAPOR_MBL_END_STAGE_C`), 플라스크를 식히는 물로 옮긴 뒤, 점검 결과가 있을 때만 보임
         const recT = recordedStep && Number.isFinite(recordedStep.T) ? recordedStep.T : T;
-        const endStage = recordedHere && Number.isFinite(recT) && recT + VAPOR_MBL_NEXT_GAP_HINT_C > VAPOR_MBL_BATH_MAX_C;
+        const endStage = recordedHere && Number.isFinite(recT) && recT >= VAPOR_MBL_END_STAGE_C;
         setHidden(dom.closing, !(baseline && (closing || (mine.length > 0 && (endStage || tempDir < 0)))));
         dom.btnClosing.disabled = !(baseline && live && nearT0);
         setText(dom.closingHint, (!baseline || nearT0) ? "" : vaporMblClosingHint({ T0_celsius: T0, source: d.T_source }));

@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+    <title>AI 튜터 연습판</title>
+    <style>
+        /* 연습판의 첫 화면 — 동결한 앱의 첫 화면(web/index.html) 대신 쓴다. 키를 저장하는 글(맨 아래 script)은 build.cjs 가 앱에서 그대로 옮겨 넣는다. */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Pretendard", "Apple SD Gothic Neo", sans-serif; background: #f3f6f6; color: #17212b; line-height: 1.5; word-break: keep-all; }
+        main { max-width: 880px; margin: 0 auto; padding: 36px 24px 48px; }
+        h1 { font-size: 34px; letter-spacing: -.02em; line-height: 1.2; }
+        h1 + p { margin-top: 8px; font-size: 18px; color: #3d4a55; }
+        section { margin-top: 26px; padding: 24px 28px 26px; background: #fff; border-radius: 12px; }
+        h2 { font-size: 23px; }
+        .form { display: flex; gap: 10px; margin-top: 16px; }
+        .form input { flex: 1; min-width: 0; padding: 11px 14px; border: 1px solid #93a3ac; border-radius: 8px; font-size: 17px; }
+        button { padding: 11px 22px; border: 0; border-radius: 8px; font: inherit; font-size: 17px; font-weight: 700; cursor: pointer; }
+        #api-key-save { background: #0d5257; color: #fff; }
+        #api-key-clear { background: #e5eaec; color: #17212b; }
+        .api-key-status { margin-top: 10px; font-size: 16px; }
+        .api-key-status.saved { color: #0b6b3a; font-weight: 700; }
+        .api-key-status.empty { color: #8a4300; }
+        .hint { margin-top: 18px; font-size: 15px; color: #4b5863; }
+        .go { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+        .go a { display: block; padding: 22px 24px; border: 2px solid #0d5257; border-radius: 10px; color: #17212b; text-decoration: none; }
+        .go a:hover, .go a:focus-visible { background: #e7f1f1; }
+        .go b { display: block; font-size: 24px; color: #0d5257; }
+        .go span { display: block; margin-top: 4px; font-size: 17px; }
+        @media (max-width: 640px) { .go { grid-template-columns: 1fr; } .form { flex-wrap: wrap; } }
+    </style>
+</head>
+<body>
+<main>
+    <h1>AI 튜터 연습판</h1>
+    <p>측정값이 미리 들어 있습니다. 실험을 하지 않고 AI 튜터와 바로 이야기할 수 있습니다.</p>
+
+    <section>
+        <h2>API 키 넣기</h2>
+        <div class="form">
+            <input type="password" id="api-key-input" placeholder="sk-ant-..." autocomplete="off" aria-label="API 키">
+            <button type="button" id="api-key-save">저장</button>
+            <button type="button" id="api-key-clear">삭제</button>
+        </div>
+        <div id="api-key-status" class="api-key-status empty"></div>
+        <p class="hint">키는 이 탭에만 저장되고, 튜터에게 말을 보낼 때 Anthropic으로만 갑니다. 다 쓰면 [삭제]를 누르세요.</p>
+    </section>
+
+    <section>
+        <h2>실험 고르기</h2>
+        <div class="go">
+            <a href="boyle.html"><b>보일 법칙</b><span>중학생이 되어 이야기하기</span></a>
+            <a href="vapor.html"><b>증기 압력</b><span>고등학생이 되어 이야기하기</span></a>
+        </div>
+    </section>
+</main>
+<script>
+        const API_KEY_STORAGE = 'pchem_api_key';
+        const keyInput = document.getElementById('api-key-input');
+        const saveBtn = document.getElementById('api-key-save');
+        const clearBtn = document.getElementById('api-key-clear');
+        const statusEl = document.getElementById('api-key-status');
+
+        // sessionStorage 는 사생활 보호 설정·쿠키 차단에서 접근만 해도 오류를 낼 수 있음 — 막혀 있으면 안내하고 계속
+        const STORAGE_BLOCKED_TEXT = '이 브라우저에서는 키를 저장할 수 없습니다 (저장 공간이 막혀 있음 — 브라우저의 쿠키·사이트 데이터 차단 설정을 확인하세요)';
+        function storageGet() { try { return sessionStorage.getItem(API_KEY_STORAGE); } catch (e) { return undefined; } }
+        function renderStatus() {
+            const saved = storageGet();
+            if (saved === undefined) {
+                statusEl.textContent = STORAGE_BLOCKED_TEXT;
+                statusEl.className = 'api-key-status empty';
+                return;
+            }
+            if (saved) {
+                const masked = 'sk-ant-...' + saved.slice(-6);
+                statusEl.textContent = `✓ 저장됨 (${masked})`;
+                statusEl.className = 'api-key-status saved';
+            } else {
+                statusEl.textContent = '(저장된 키 없음 — AI 튜터 비활성)';
+                statusEl.className = 'api-key-status empty';
+            }
+        }
+        saveBtn.addEventListener('click', () => {
+            const val = keyInput.value.trim();
+            if (!val.startsWith('sk-ant-')) {
+                alert('유효한 Anthropic API 키 형식(sk-ant-...)이 아닙니다.');
+                return;
+            }
+            try {
+                sessionStorage.setItem(API_KEY_STORAGE, val);
+            } catch (e) {
+                alert(STORAGE_BLOCKED_TEXT + '.');
+                return;
+            }
+            keyInput.value = '';
+            renderStatus();
+        });
+        // 키를 붙여 넣고 Enter 를 눌러도 저장 (한글 조합 중 Enter 는 무시)
+        keyInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
+                e.preventDefault();
+                saveBtn.click();
+            }
+        });
+        clearBtn.addEventListener('click', () => {
+            if (!confirm('저장된 API 키를 삭제할까요?')) return;
+            try { sessionStorage.removeItem(API_KEY_STORAGE); } catch (e) { /* 막혀 있으면 지울 것도 없음 */ }
+            renderStatus();
+        });
+        renderStatus();
+    </script>
+</body>
+</html>

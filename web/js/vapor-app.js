@@ -15,7 +15,7 @@
 // 기댐 (모두 initVaporApp 실행 때 읽음 — 최상위 실행문 없음):
 //   vapor.js       VaporWorld · mountVaporSketch · drawVaporRateGraph2D · drawVaporCountGraph2D (수증기 입자 수 — 2026-12-12) (typeof 확인)
 //   vapor-mbl.js   initVaporMbl (typeof 확인 — 없으면 센서 모드 버튼만 끔) · vaporMblFitCanvas (센서 모드 증발·응축 속도·수증기 입자 수 그래프, typeof 확인)
-//   vapor-tutor.js initVaporTutor · window.PchemVaporTutor (떠나기 전 확인, ?. 로 읽음)
+//   vapor-tutor.js initVaporTutor · vaporUpdateTabAvailability (측정점이 바뀔 때, typeof 확인 — 2026-12-23) · window.PchemVaporTutor (떠나기 전 확인, ?. 로 읽음)
 //   logger.js      downloadCSV · formatTimestampForFilename (측정점 CSV)
 //   main.js 의 공통 이름(speedMultiplier·isPaused·initPlaybackControls)·보일·돌턴·입자운동 파일·ui.js 는 쓰지 않음
 // 로드 순서 (vapor.html, defer): … logger.js → tutor.js → ui.js → vapor.js → vapor-mbl.js → vapor-tutor.js → vapor-app.js → main.js
@@ -610,6 +610,8 @@ function initVaporApp(params) {
         renderMeasurementTable();
         drawPTGraph();
         drawLnPGraph();   // 숨겨져 있어도 그림 — 버튼으로 바꾸면 바로 보이게
+        // 측정점 3개부터 AI 튜터 Q1–Q4 탭이 열림 (vapor-tutor.js — 튜터 파일이 없어도 측정은 그대로 되게 typeof 로 확인)
+        if (typeof vaporUpdateTabAvailability === "function") vaporUpdateTabAvailability(measurementPoints.length);
     }
 
     dom.measureTbody.addEventListener("click", (e) => {

@@ -51,10 +51,10 @@ const USD_TO_KRW = 1400;
 // 앱 버전 — 대화 파일 머리말에 적는다. 교사 연구에서 체험 버전을 동결할 때 '판 날짜 (IRB 동결)' 꼴로
 // 바꾸고 커밋한다(태그는 쓰지 않음 — 동결 버전 = main 커밋, docs/06 §2-J). 네 페이지 ?v= 와 같은 날짜로 시작하고,
 // 바꾸면 tools/e2e-smoke/contracts.json·docs/05 '대화 파일' 절과 맞춘다.
-const CAST_APP_VERSION = "2026-12-16c (IRB 동결)";
+const CAST_APP_VERSION = "2026-12-23 (IRB 동결)";
 const SOFT_TURN_LIMIT = 8;       // [✓ 대화 마무리] 가 있는 탭(Q1~Q3) 학생 turn ≥ 8 시 소프트 경고 (block X)
 const COST_WARN_THRESHOLDS = [100, 500];  // 원화 누적 경고 시점
-const TAB_MIN_DATAPOINTS = 3;    // 보일 Q 탭을 여는 최소 측정점 수 (updateTabAvailability)
+const TAB_MIN_DATAPOINTS = 3;    // 보일·증기 압력 Q 탭을 여는 최소 측정점 수 (updateTabAvailability)
 
 const SESSION_KEY_API   = "pchem_api_key";
 const SESSION_KEY_LEVEL = "pchem_ai_level";   // 학생이 ⚙ 에서 직접 고른 수준만 저장 (자동 감지 수준은 저장 X)
@@ -657,7 +657,7 @@ function createTutor(config) {
                   sidebar.querySelector(".question-tabs"));
     }
 
-    // 회색 탭에 마우스를 올리면 이유가 보이도록 title 동기화 (보일 Q4 잠금은 ai-tutor.js 최상위 updateTabAvailability 가 함께 관리)
+    // 회색 탭에 마우스를 올리면 이유가 보이도록 title 동기화 (Q4 잠금은 보일 = ai-tutor.js updateTabAvailability, 증기 압력 = vapor-tutor.js vaporUpdateTabAvailability 가 함께 관리)
     function syncDisabledTabTitles() {
         dom.tabBtns.forEach(b => {
             if (b.getAttribute("aria-disabled") === "true") b.title = `측정점을 ${TAB_MIN_DATAPOINTS}개 이상 기록하면 열립니다`;

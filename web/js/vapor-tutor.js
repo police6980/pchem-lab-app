@@ -4,10 +4,10 @@
 // =============================================================
 // 제공 (최상위 전역 — IIFE 로 감싸지 말 것: tools/tutor-eval/eval.cjs·prompt-golden.cjs 가 페이지에서 맨 이름으로 부름):
 //   const VAPOR_LEVEL_GUIDES · VAPOR_QUESTION_TEXT · VAPOR_CONTEXT_MAX_POINTS
-//   function vaporGetQuestionText · vaporBuildSystemPrompt · initVaporTutor
+//   function vaporGetQuestionText · vaporBuildSystemPrompt · vaporUpdateTabAvailability (Q1–Q4 탭 잠금, 2026-12-23) · initVaporTutor
 //   window.PchemVaporTutor — initVaporTutor 가 만든 튜터 (vapor-app.js 떠나기 전 확인·시험 도구가 읽음)
-// 기댐 (호출 때만 읽음 — 최상위 실행문 없음): tutor.js window.PchemTutorModule.createTutor
-// 부르는 곳: vapor-app.js initVaporApp 끝 → initVaporTutor(deps)
+// 기댐 (호출 때만 읽음 — 최상위 실행문 없음): tutor.js window.PchemTutorModule.createTutor · TAB_MIN_DATAPOINTS
+// 부르는 곳: vapor-app.js initVaporApp 끝 → initVaporTutor(deps), pointsChanged → vaporUpdateTabAvailability(측정점 수)
 // 로드 순서 (vapor.html, defer): … tutor.js → ui.js → vapor.js → vapor-mbl.js → vapor-tutor.js → vapor-app.js → main.js
 
 // fixup 17a — vapor 학생 수준별 안내 (4 분기, dalton DALTON_LEVEL_GUIDES 정합)
@@ -407,6 +407,19 @@ ${screenCues}
 한국어로 답변하세요.`;
 }
 
+// Q1–Q4 탭 잠금 (2026-12-23) — 측정점을 3개(tutor.js TAB_MIN_DATAPOINTS) 이상 기록하면 열림: 튜터가 학생이 잰 값을 보고 묻도록
+// (보일 ai-tutor.js updateTabAvailability 와 같은 규칙). 시뮬레이션·센서 측정점을 함께 셈. '자유' 탭은 늘 열려 있음.
+// initVaporTutor 가 처음에 한 번, vapor-app.js 가 측정점을 더하거나 지울 때마다 부름.
+function vaporUpdateTabAvailability(count) {
+    const tutor = window.PchemVaporTutor;
+    if (!tutor) return;   // 튜터가 만들어지지 않아도 측정은 그대로 되게
+    const n = Number(count) || 0;
+    // Q4(메타 탭)는 createTutor 가 잠그지 않아 여기서 먼저 정함 — 회색 탭의 설명(title)은 아래 호출이 네 탭을 함께 맞춤
+    const q4 = document.querySelector('#ai-sidebar .tab-btn[data-q="4"]');
+    if (q4) q4.setAttribute("aria-disabled", String(n < TAB_MIN_DATAPOINTS));
+    tutor.updateTabAvailability(n);
+}
+
 // fixup 17a — vapor 페이지 AI 튜터 init (createTutor factory 호출).
 // initVaporApp 끝에서 호출. world 는 시작 후 생성되므로 getter 형태로 lazy 참조.
 function initVaporTutor(deps) {
@@ -486,6 +499,7 @@ function initVaporTutor(deps) {
     // fixup 17b — init() 호출 누락 수정 (17a regression). dalton:3492 동일 패턴.
     // factory 안 settings 토글 / 탭 / 입력창 / level/model select 핸들러 바인딩 진입.
     vaporTutor.init();
+    vaporUpdateTabAvailability(deps.getMeasurementPoints().length);
 
     console.log("[vapor tutor] AI 튜터 초기화 완료 (createTutor factory 재사용, fixup 17b)");
 }

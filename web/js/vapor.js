@@ -1639,7 +1639,7 @@ function drawVaporRateGraph2D(ctx, world, cfg, W, H, opt) {
     ctx.fillText(recent ? "지금" : `${Math.round(xMaxSec)}s`, innerX + innerW, innerY + innerH + 11);
 }
 
-// 수증기 입자 수 그래프 (2026-12-12) — 증발·응축 속도 그래프 바로 아래 캔버스 (시뮬레이션 #vapor-count-canvas · 센서 #vapor-mbl-count-canvas).
+// 수증기 입자 수 그래프 (2026-12-12) — 증발·응축 속도 그래프 바로 옆 캔버스 (좁으면 아래. 시뮬레이션 #vapor-count-canvas · 센서 #vapor-mbl-count-canvas).
 //   천천히 데울 때 (약 1 °C/분) 증발 − 응축 은 속도의 약 1 % (약 0.1/s, 속도 약 13/s) 로 EMA 차이의 잡음 (약 0.2/s) 보다 작아
 //   두 속도 곡선이 겹쳐 보임 → 차이를 칠하지 않고, 차이가 쌓인 결과 = rateHistory[i].gas_eq (가시 등가 입자 수) 를 그림.
 //   x = 속도 그래프와 같은 시간축 (칸 하나 = 1 s, 0 ~ max(rate_graph_initial_x_sec, n), 같은 좌우 여백) — 위아래로 시각이 맞음.

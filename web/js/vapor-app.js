@@ -6,8 +6,8 @@
 //   + ln P–1/T 그래프 계산 (2026-11-27, DOM 없는 순수 함수 — tests/vapor-lnp-test.js 가 이 파일을 vm 으로 직접 로드):
 //     const VAPOR_LNP_R_J_PER_MOL_K · VAPOR_LNP_KELVIN · VAPOR_LNP_MIN_POINTS · VAPOR_LNP_SOURCE_LABEL
 //     function vaporLnPFit · vaporLnPEstimate · vaporLnPFormatT · vaporLnPEstimateText
-//   + function vaporGraphCanvas(canvas) — 2D 그래프 캔버스(P–T·ln P–1/T·증발/응축 속도)를 화면 밀도(DPR)에 맞춤 (2026-11-28,
-//     아래 절 — 부를 때만 window·캔버스를 읽음)
+//   + function vaporGraphCanvas(canvas, fluid) — 2D 그래프 캔버스(P–T·ln P–1/T·증발/응축 속도·수증기 입자 수)를 화면 밀도(DPR)에 맞춤
+//     (2026-11-28, 아래 절 — 부를 때만 window·캔버스를 읽음)
 //   + const VAPOR_SENSOR_VISIBLE_SCALE · VAPOR_SENSOR_STICKING_SCALE · VAPOR_SENSOR_RATE_EMA_ALPHA · function vaporSensorWorldConfig(cfg)
 //     — 센서 모드 입자 그림 설정 (2026-12-12, 수증기 점 절반 · 2차 응축 늦춤 — 순수 함수, tests/vapor-sim-test.js 가 이 파일을 vm 으로 읽어 씀)
 //   + window.PchemVaporSensor = { getContext } — initVaporApp 안에서 만듦 (2026-12-11 2단계). 센서 패널 맥락을 읽기만 하는 창구
@@ -116,24 +116,25 @@ function vaporLnPEstimateText(est, range = {}) {
 }
 
 // ─────────────────────────────────────────────────────────────────────
-// 2D 그래프 캔버스 화면 밀도(DPR) 맞춤 (2026-11-28, docs/17 §20) — P–T·ln P–1/T·증발/응축 속도 그래프 (initVaporApp 이 씀)
+// 2D 그래프 캔버스 화면 밀도(DPR) 맞춤 (2026-11-28, docs/17 §20) — P–T·ln P–1/T·증발/응축 속도·수증기 입자 수 그래프 (initVaporApp 이 씀)
 //   devicePixelRatio > 1 (Windows 화면 배율 125·150 %, Mac 레티나, 브라우저 확대)에서 캔버스 픽셀 수가 CSS 크기 그대로면
 //   브라우저가 그 그림을 늘려 보여 눈금 글자·선이 흐림 → 캔버스 픽셀(backing store) = CSS 크기 × DPR (반올림).
-//   그리기 좌표는 예전 그대로 '논리 크기' = HTML width·height 속성 (처음 한 번 읽음 — P–T·ln P 380×240, 속도 256×140).
+//   그리기 좌표 = '논리 크기' — P–T·ln P 는 HTML width·height 속성 (처음 한 번 읽음, 380×240).
 //   fit() 이 ctx.setTransform(캔버스 픽셀 / 논리 크기) 를 걸므로 그리는 코드는 W×H 좌표 그대로 (canvas.width 를 쓰지 않음).
 //   - P–T·ln P: CSS 크기 = 논리 크기 380×240 → 변환 = DPR 배 (DPR 1 = 단위 행렬, 예전과 같은 그림).
-//   - 속도 그래프: CSS 폭 = 카드 폭 (width 100 % — 1280 px 이상 창에서 312 px)이라 예전에도 브라우저가 256 px 그림을 가로로
-//     늘려 보였음 (fixup 15l) → 같은 모양 (가로 배율 = CSS 폭 / 256, 글자도 예전처럼 가로로 늘어남)을 이제 캔버스 픽셀에서 바로 그림.
+//   - fluid = true (증발/응축 속도·수증기 입자 수 그래프, 2026-12-24 — 입자 그림 아래 넓은 칸으로 옮김): 논리 크기도 CSS 크기를 따라감
+//     → 폭이 바뀌어도 글자·선이 늘어나지 않음 (센서 모드 그래프의 vaporMblFitCanvas 와 같은 방식). W·H 는 fit() 뒤에 읽음.
+//     전: 카드 폭 312 px 에 논리 256 px 그림을 가로로 늘려 그림 (fixup 15l).
 //   그릴 때마다 fit() 을 부름 — 창을 DPR 이 다른 모니터로 옮기거나 확대 비율·창 크기를 바꾸면 다음 그리기에서 다시 맞춤.
 //   크기가 같으면 width·height 를 다시 넣지 않음 (넣으면 그림·상태가 지워짐). 숨겨져 CSS 크기가 0 이면 (ln P 그래프는 숨긴 채로도
 //   그려 둠) 마지막으로 잰 CSS 크기를 씀 — 처음엔 논리 크기 (P–T·ln P 는 CSS 크기 = 논리 크기).
 //   stale() = 캔버스 픽셀 수가 지금 CSS 크기 × DPR 와 다름 (그리기 없이 DPR 이 바뀌었을 때 다시 그릴지 판단 — initVaporApp).
 // ─────────────────────────────────────────────────────────────────────
-function vaporGraphCanvas(canvas) {
-    const W = canvas.width;     // 논리 크기 (그리기 좌표)
-    const H = canvas.height;
+function vaporGraphCanvas(canvas, fluid = false) {
+    const attrW = canvas.width;     // HTML width·height 속성
+    const attrH = canvas.height;
     const ctx = canvas.getContext("2d");
-    let cssW = W, cssH = H;     // 마지막으로 잰 CSS 크기 (테두리 뺀 내용 상자)
+    let cssW = attrW, cssH = attrH;     // 마지막으로 잰 CSS 크기 (테두리 뺀 내용 상자)
     function targetSize() {     // 맞출 캔버스 픽셀 수 [가로, 세로]
         const dpr = window.devicePixelRatio > 0 ? window.devicePixelRatio : 1;
         if (canvas.clientWidth > 0 && canvas.clientHeight > 0) {
@@ -143,7 +144,9 @@ function vaporGraphCanvas(canvas) {
         return [Math.max(1, Math.round(cssW * dpr)), Math.max(1, Math.round(cssH * dpr))];
     }
     return {
-        ctx, W, H,
+        ctx,
+        get W() { return fluid ? cssW : attrW; },     // 논리 크기 (그리기 좌표)
+        get H() { return fluid ? cssH : attrH; },
         stale() {
             const [bw, bh] = targetSize();
             return canvas.width !== bw || canvas.height !== bh;
@@ -154,7 +157,7 @@ function vaporGraphCanvas(canvas) {
                 canvas.width = bw;
                 canvas.height = bh;
             }
-            ctx.setTransform(bw / W, 0, 0, bh / H, 0, 0);
+            ctx.setTransform(bw / this.W, 0, 0, bh / this.H, 0, 0);
             return ctx;
         },
     };
@@ -278,17 +281,15 @@ function initVaporApp(params) {
         }
     }
     const placeholderEl = dom.canvasCt.querySelector(".vapor-canvas-placeholder");
-    // 2D 그래프 캔버스 3개 — 그리기 좌표 = 논리 크기 (HTML width·height 속성), 캔버스 픽셀 = CSS 크기 × DPR
+    // 2D 그래프 캔버스 — 그리기 좌표 = 논리 크기 (P–T·ln P 는 HTML width·height 속성), 캔버스 픽셀 = CSS 크기 × DPR
     // (그리기 직전 fit() — 최상위 vaporGraphCanvas, 2026-11-28)
     const ptGraph = vaporGraphCanvas(dom.ptCanvas);
     const lnpGraph = vaporGraphCanvas(dom.lnpCanvas);
-    const rateGraph = vaporGraphCanvas(dom.rateCanvas);
-    const countGraph = vaporGraphCanvas(dom.countCanvas);   // 논리 256×110 (2026-12-12)
+    // 입자 그림 아래의 두 그래프는 칸 폭이 창에 따라 달라짐 — 그리기 좌표도 CSS 크기를 따라감 (2026-12-24)
+    const rateGraph = vaporGraphCanvas(dom.rateCanvas, true);
+    const countGraph = vaporGraphCanvas(dom.countCanvas, true);
     const ptCtx = ptGraph.ctx;
     const lnpCtx = lnpGraph.ctx;
-    const rateCtx = rateGraph.ctx;
-    const rateW = rateGraph.W;
-    const rateH = rateGraph.H;
 
     if (cfg.V_flask_default_mL)  dom.vFlaskSel.value = String(cfg.V_flask_default_mL);
     if (cfg.V_liquid_default_mL) dom.vLiquidIn.value = String(cfg.V_liquid_default_mL);
@@ -1198,10 +1199,10 @@ function initVaporApp(params) {
             dom.elapsedTime.textContent = world.elapsedFormatted;
             // fixup 15n — detected 상태 (자동 감지) + confirmed X 일 때만 [평형 확정] 활성
             dom.btnRecord.disabled = !world.equilibriumDetected || world.equilibriumConfirmed;
-            // rate 그래프 (우측 카드 canvas) 재렌더 — 데이터는 1초마다 갱신, 5fps 충분
+            // rate 그래프 (입자 그림 아래) 재렌더 — 데이터는 1초마다 갱신, 5fps 충분
             if (typeof drawVaporRateGraph2D === "function") {
-                rateGraph.fit();   // 캔버스 픽셀 = CSS 크기 × DPR (창 크기·DPR 이 바뀌었으면 여기서 다시 맞춤), 그리기는 논리 256×140
-                drawVaporRateGraph2D(rateCtx, world, cfg, rateW, rateH);
+                rateGraph.fit();   // 캔버스 픽셀 = CSS 크기 × DPR (창 크기·DPR 이 바뀌었으면 여기서 다시 맞춤)
+                drawVaporRateGraph2D(rateGraph.ctx, world, cfg, rateGraph.W, rateGraph.H);
             }
             if (typeof drawVaporCountGraph2D === "function") {   // 수증기 입자 수 — 같은 rateHistory·시간축 (2026-12-12)
                 countGraph.fit();
@@ -1245,14 +1246,12 @@ function initVaporApp(params) {
         dom.elapsedTime.textContent = "—";
         dom.btnRecord.disabled = true;
         // rate 그래프 캔버스 클리어
-        rateGraph.fit();
-        rateCtx.clearRect(0, 0, rateW, rateH);
-        rateCtx.fillStyle = "#f8fafc";
-        rateCtx.fillRect(0, 0, rateW, rateH);
-        countGraph.fit();   // 수증기 입자 수 그래프도 (2026-12-12)
-        countGraph.ctx.clearRect(0, 0, countGraph.W, countGraph.H);
-        countGraph.ctx.fillStyle = "#f8fafc";
-        countGraph.ctx.fillRect(0, 0, countGraph.W, countGraph.H);
+        for (const g of [rateGraph, countGraph]) {   // 수증기 입자 수 그래프도 (2026-12-12)
+            g.fit();
+            g.ctx.clearRect(0, 0, g.W, g.H);
+            g.ctx.fillStyle = "#f8fafc";
+            g.ctx.fillRect(0, 0, g.W, g.H);
+        }
         // fixup 15b — 재설정 시 T 잠금 해제 (수정 / 재설정 둘 다 unlock 트리거)
         unlockTemperature();
         refreshPressureLabel();

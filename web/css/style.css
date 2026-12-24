@@ -3170,7 +3170,10 @@ body[data-page="vapor"] .vapor-main-container {
 
    fixup 15t — P 영역 vertical 중앙 정렬 (사용자 비판 "살짝 아래로 박스 중간").
    .vapor-card-tp { display: flex; flex-direction: column } + .vapor-tp-pressure { flex: 1 1 auto;
-   justify-content: center } → P 영역 컨텐츠 카드 안 vertical 중앙. T section + divider 위쪽 그대로. */
+   justify-content: center } → P 영역 컨텐츠 카드 안 vertical 중앙. T section + divider 위쪽 그대로.
+
+   2026-12-24 — 시뮬레이션 모드도 센서 모드와 같은 배치: 두 그래프를 rate 카드에서 입자 그림 아래로 옮김 (.vapor-mbl-rate 를 함께 씀),
+   .vapor-top-row 는 위쪽 맞춤, 입자 그림 높이는 창 높이에 맞춤 → 15l·15m 의 height 정합(그래프 폭 · stretch · rate 카드 늘리기)은 쓰지 않음. */
 body[data-page="vapor"] .vapor-layout-v2 {
     display: flex;
     flex-direction: column;
@@ -3278,8 +3281,9 @@ body[data-page="vapor"] .vapor-top-row {
     display: flex;
     flex-direction: row;
     gap: 12px;
-    /* fixup 15m — flex-start → stretch (cards-region 자동 height 정합, 시뮬 box 정합) */
-    align-items: stretch;
+    /* 두 칸 높이를 맞추지 않음 (위쪽 맞춤) — 한쪽이 길 때 짧은 쪽 흰 상자 안에 빈자리가 남지 않게.
+       센서 모드 2026-12-16, 시뮬레이션 모드 2026-12-24 (전: stretch — fixup 15m) */
+    align-items: flex-start;
 }
 /* fixup 15h — .vapor-control-narrow + .vapor-section + .vapor-field 사이드바 CSS 폐기.
    대체: .vapor-top-control-row + .vapor-top-field (상단 가로 영역, 위에 정의). */
@@ -3453,20 +3457,23 @@ body[data-page="vapor"] .vapor-canvas-container {
     justify-content: center;
     overflow: hidden;
 }
+/* 입자 그림 높이 (센서 모드 2026-12-16, 시뮬레이션 모드 2026-12-24) — 그림 최대 480 px, 짧은 화면에서는 첫 화면에 바닥(물 표면)까지
+   들어오게 화면 높이에 맞춤. 칸 높이도 그림 높이까지만 (위아래 빈자리를 두지 않음 — 전에는 칸이 폭에 맞춰 782 px 까지 커짐).
+   --vapor-above = 그림 위의 상자들 + 범례 (시뮬레이션 약 290 px, 센서 모드는 위 상자가 높아 350 px).
+   width:auto — p5 가 붙이는 style width 를 풀어 줄어들 때 가로세로 비가 그대로 */
+body[data-page="vapor"] .vapor-canvas-container {
+    --vapor-above: 290px;
+    max-height: min(480px, max(270px, calc(100vh - var(--vapor-above))));
+}
+body[data-page="vapor"] .vapor-mbl-flask .vapor-canvas-container {
+    --vapor-above: 350px;
+}
 body[data-page="vapor"] .vapor-canvas-container canvas {
     display: block;
+    width: auto !important;
     max-width: 100%;
     height: auto !important;
-}
-/* 센서 모드 입자 그림 (2026-12-16) — 시뮬레이션 모드와 같은 크기이되 짧은 화면에서는 첫 화면에 바닥(물 표면)까지 들어오게
-   높이를 화면 높이에 맞춤 (위 상자·범례 ≈ 350 px). 칸 높이도 그림 높이까지만 (그림 최대 480 px — 위아래 빈자리를 두지 않음).
-   width:auto — p5 가 붙이는 style width 를 풀어 줄어들 때 가로세로 비가 그대로 */
-body[data-page="vapor"] .vapor-mbl-flask .vapor-canvas-container {
-    max-height: min(480px, max(270px, calc(100vh - 350px)));
-}
-body[data-page="vapor"] .vapor-mbl-flask .vapor-canvas-container canvas {
-    width: auto !important;
-    max-height: min(480px, max(270px, calc(100vh - 350px)));
+    max-height: min(480px, max(270px, calc(100vh - var(--vapor-above))));
 }
 body[data-page="vapor"] .vapor-canvas-placeholder {
     color: #94a3b8;
@@ -3657,9 +3664,9 @@ body[data-page="vapor"] .vapor-card-tp .vapor-tp-pressure {
     flex: 1 1 auto;
     justify-content: center;  /* fixup 15t — P 영역 컨텐츠 vertical 중앙 정렬 */
 }
-/* fixup 15m — rate 카드 flex grow (cards-region 내 남은 height 자동 흡수, 시뮬 box 정합) */
+/* 증발 / 응축 속도 카드 — 숫자·비율·배지·[⊕ 평형 확정] (그래프는 2026-12-24 부터 입자 그림 아래). 내용 높이대로 (전: 남은 높이를 채움 — fixup 15m) */
 body[data-page="vapor"] .vapor-card-rate {
-    flex: 1 1 auto;
+    flex: 0 0 auto;
     min-height: 0;
 }
 /* fixup 15h — .vapor-card-counter min-height 폐기 (분자 수 카드 폐기) */
@@ -3778,34 +3785,8 @@ body[data-page="vapor"] .vapor-ratio-text[data-zone="confirmed"] { color: #14532
 body[data-page="vapor"] .vapor-ratio-text[data-zone="exit"]      { color: #ea580c; font-weight: 600; }
 
 /* fixup 15s — .vapor-pvap-big small / .vapor-pvap-meta / .vapor-pvap-particles 전부 폐기 (그래픽화 통합) */
-body[data-page="vapor"] #vapor-rate-canvas {
-    display: block;
-    /* fixup 15l — max-width 256 폐기 → 100% (카드 폭 정합, 좌측 치우침 해소).
-       canvas attr 256×140 보존 → CSS scaling ~1.22× (drawVaporRateGraph2D W 인자 응답, JS 변경 X) */
-    width: 100%;
-    height: 140px;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: 3px;
-    margin-bottom: 8px;
-}
-/* 수증기 입자 수 그래프 (2026-12-12, drawVaporCountGraph2D) — 속도 그래프 바로 아래, 같은 시간축.
-   시뮬레이션 모드 #vapor-count-canvas (논리 256×110) · 센서 모드 .vapor-mbl-count-canvas (속도 그래프 class + 낮은 높이 —
-   두 class 로 써서 뒤쪽 .vapor-mbl-rate-canvas 높이보다 앞섬) · 캡션 (시뮬레이션 = .vapor-card-note, 센서 = 압력 막대 범례와 같은 모양) */
-body[data-page="vapor"] #vapor-count-canvas {
-    display: block;
-    width: 100%;
-    height: 110px;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: 3px;
-}
-body[data-page="vapor"] .vapor-count-note {
-    margin: 2px 0 8px 0;
-}
-body[data-page="vapor"] .vapor-mbl-rate-canvas.vapor-mbl-count-canvas {
-    height: 90px;   /* 2026-12-12: 100 → 80 (센서 패널 세로 줄이기). 2026-12-16 뒤: 80 → 90 — 속도 그래프와 나란히 같은 높이 */
-}
+/* 수증기 입자 수 그래프의 캡션 (2026-12-12, drawVaporCountGraph2D). 두 그래프의 모양·높이 = 아래 .vapor-mbl-rate-canvas —
+   시뮬레이션 모드와 센서 모드가 함께 씀 (2026-12-24) */
 body[data-page="vapor"] .vapor-mbl-count-note {
     margin: 0;
     font-size: 11px;
@@ -3996,6 +3977,7 @@ body[data-page="vapor"] .vapor-src-flag {
    (2026-12-16 뒤: 왼쪽 입자 그림 아래 = 증발·응축 속도 — 두 그래프 나란히, 오른쪽 둘째 칸 = 준비 점검 · 교사용 — 두 자리를 바꿈)
    오른쪽 .vapor-cards-region 카드 두 장 ('온도와 증기 압력' — 물 온도 · 증기 압력 압력계 · 센서 압력 · 압력 막대 /
    '입자 모형의 증발·응축 속도 (센서가 잰 값 아님)') / [아래] 센서 압력–시간 그래프. 좁은 화면의 줄바꿈은 시뮬레이션 모드의 반응형 규칙 그대로 (아래 'Vapor 페이지 반응형').
+   (2026-12-24: 시뮬레이션 모드의 두 그래프도 입자 그림 아래로 — 가운데 줄은 두 모드가 같은 배치)
    (2026-12-11 개편 — 단계 막대 / [왼쪽] 플라스크 속 | [오른쪽] '지금 할 일' 카드 — 은 이 틀로 바뀜.) 기기 색 이름은 쓰지 않음 (키트마다 다름) */
 /* hidden 속성 = 항상 숨김 (display 를 지정한 요소에서도) */
 body[data-page="vapor"] [hidden] {
@@ -4122,11 +4104,6 @@ body[data-page="vapor"] .vapor-mbl-steps li[data-state="current"]::before {
 /* 가운데 두 칸 = 시뮬레이션 모드와 같은 class (.vapor-top-row · .vapor-sim-region · .vapor-cards-region · .vapor-card) —
    크기·줄바꿈은 그 규칙 그대로. 여기는 센서 모드에서 다른 점만 (2026-12-16 — 전: 왼쪽 440 px 이상 · 오른쪽 '지금 할 일' 카드 360–600 px,
    칸 폭 814 px 미만이면 카드를 먼저 — '지금 할 일'은 이제 위 상자에 있어 첫 화면 위쪽에 늘 보임) */
-/* 두 칸 높이를 맞추지 않음 (위쪽 맞춤) — 한쪽이 길 때 짧은 쪽 흰 상자 안에 빈자리가 남지 않게 (2026-12-16 뒤.
-   시뮬레이션 모드 .vapor-top-row 는 stretch 그대로) */
-body[data-page="vapor"] .vapor-top-row.vapor-mbl-main {
-    align-items: flex-start;
-}
 body[data-page="vapor"] .vapor-mbl-card {
     min-height: 0;                 /* 시뮬레이션 카드의 높이 맞춤(408·360 px)은 쓰지 않음 — 내용 높이대로 */
     flex: 0 0 auto;
@@ -4229,10 +4206,8 @@ body[data-page="vapor"] .vapor-event-legend {
     margin: 0;
     font-size: 11px;
     color: #475569;
-    word-break: keep-all;
-}
-body[data-page="vapor"] .vapor-mbl-flask .vapor-event-legend {
     text-align: center;
+    word-break: keep-all;
 }
 /* 압력 막대 — 센서 압력 = 공기 몫(회색) + 수증기 몫(파랑), 세로선 = 다 데워지면 될 센서 압력 */
 body[data-page="vapor"] .vapor-mbl-pbar-wrap {
@@ -4293,8 +4268,8 @@ body[data-page="vapor"] .vapor-mbl-pbar-legend {
     font-variant-numeric: tabular-nums;
     word-break: keep-all;
 }
-/* 입자 모형의 증발·응축 속도 (센서가 잰 값 아님) — 입자 그림 아래, 속도 그래프 | 수증기 입자 수 그래프 나란히 (좁으면 위아래로).
-   2026-12-16 뒤 — 전: 오른쪽 둘째 카드에 위아래 (제목 모양은 그 카드 제목 .vapor-card h4 와 같게) */
+/* 증발·응축 속도 그래프 — 입자 그림 아래, 속도 그래프 | 수증기 입자 수 그래프 나란히 (좁으면 위아래로). 제목 모양은 카드 제목 .vapor-card h4 와 같게.
+   센서 모드 '입자 모형의 증발·응축 속도 (센서가 잰 값 아님)' 2026-12-16, 시뮬레이션 모드 '증발·응축 속도 그래프' 2026-12-24 (전: 둘 다 오른쪽 둘째 카드에 위아래) */
 body[data-page="vapor"] .vapor-mbl-rate {
     display: flex;
     flex-direction: column;
@@ -4886,9 +4861,6 @@ body[data-page="vapor"] .vapor-mbl-graph-canvas {
     body[data-page="vapor"] .vapor-t-presets {
         grid-template-columns: repeat(5, 1fr);
         gap: 3px;
-    }
-    body[data-page="vapor"] #vapor-rate-canvas {
-        max-width: 100%;
     }
     body[data-page="vapor"] .vapor-rate-readouts {
         flex-wrap: wrap;

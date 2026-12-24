@@ -1,4 +1,4 @@
-/* 연습판 전용 (practice.js 가 만드는 띠·첫마디 단추·알림) — 앱에는 없는 파일 */
+/* 검토용 웹앱 전용 (practice.js 가 만드는 띠·예시 버튼·알림) — 앱에는 없는 파일 */
 .page-nav.practice-nav { position: sticky; top: 0; z-index: 50; background: #0d5257; border-bottom: 0; }
 .practice-nav .page-title { display: flex; align-items: center; gap: 12px; color: #fff; font-size: 18px; font-weight: 700; }
 .practice-nav b { flex: none; padding: 2px 10px; border-radius: 4px; background: #ffd166; color: #17212b; font-size: 15px; }

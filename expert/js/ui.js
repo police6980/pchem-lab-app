@@ -1382,7 +1382,7 @@ function createMeasurementPanel({
     window.runPVAccuracyTest = runPVAccuracyTest;
 
     return {
-        loadPracticePoints: (points) => {   // 연습판
+        loadPracticePoints: (points) => {   // 검토용
             for (const p of points) datapoints.push({ id: nextPointId++, ...p });
             exportedRevision = ++measRevision;
             renderTable();

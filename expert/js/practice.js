@@ -1,10 +1,11 @@
-// 연습판 전용 — 앱에는 없는 파일. build.cjs 가 앱의 사본에 넣는다.
+// 검토용 웹앱 전용 — 앱에는 없는 파일. build.cjs 가 앱의 사본에 넣는다.
 //
 // 하는 일
 //   1) 측정값을 채운다 (값은 build.cjs 가 practice-data.js 로 넣음)
 //   2) 증기 압력은 그 측정이 끝난 화면으로 시작한다 — 앱의 시뮬레이션을 실제로 돌리되 시계를 앞당겨 한 번에 돌린다
-//   3) AI 튜터 창을 펼치고 Q1 탭·학생 수준을 맞추고, 첫마디를 단추로 넣게 한다
-//   4) 측정값을 지우거나 바꾸는 단추는 눌러도 움직이지 않게 막는다 (튜터가 늘 같은 측정값을 받게)
+//   3) AI 튜터 창을 펼치고 Q1 탭·학생 수준을 맞추고, 예시로 쓸 첫마디를 버튼으로 입력하게 한다
+//   4) 측정값을 지우거나 바꾸는 버튼은 눌러도 움직이지 않게 막는다 (튜터가 늘 같은 측정값을 받게)
+// 저장하지 않은 대화가 있을 때 화면을 떠나면 앱이 하던 대로 '사이트에서 나가시겠습니까?'를 묻는다 (대화는 화면을 떠나면 사라짐).
 // 튜터의 지시문·모델·API 호출은 건드리지 않는다. API 키도 앱과 같은 방식(이 탭의 sessionStorage)으로만 읽는다.
 (function () {
   "use strict";
@@ -75,11 +76,10 @@
 
   // ── AI 튜터 창 ──
   function openTutor(tutor) {
-    tutor.hasUnsavedConversation = () => false;   // 연습 대화 때문에 '나가시겠습니까?' 창이 뜨지 않게
     $("#ai-settings-panel").classList.remove("open");   // 설정은 맞춰 두었으므로 접음 (⚙ 로 펼치면 쓴 비용이 보임)
     $('.tab-btn[data-q="1"]').click();
     addFirstLine();
-    $({ boyle: "#section-measurements", vapor: "#vapor-sim-row" }[page]).scrollIntoView();   // 질문이 가리키는 곳(측정값 표·속도 그래프)부터 보이게
+    $({ boyle: "#section-measurements", vapor: "#vapor-sim-row" }[page]).scrollIntoView();   // 질문이 가리키는 곳(측정값 표 · 입자 그림과 그 아래 속도 그래프)부터 보이게
   }
 
   function addFirstLine() {
@@ -88,13 +88,13 @@
     const btn = document.createElement("button");
     btn.type = "button";
     btn.id = "practice-fill";
-    btn.textContent = "첫마디 넣기";
+    btn.textContent = "예시 입력";
     const say = document.createElement("span");
     box.append(btn, say);
     $(".message-input-area").before(box);
     const input = $("#message-input");
     btn.addEventListener("click", () => {
-      if (input.disabled) { toast("먼저 처음 화면에서 API 키를 넣어 주세요."); return; }
+      if (input.disabled) { toast("첫 화면에서 API 키를 먼저 입력해 주세요."); return; }
       input.value = S.firstUtterance;
       input.dispatchEvent(new Event("input", { bubbles: true }));
       input.focus();
@@ -103,7 +103,7 @@
     const refresh = () => {
       const first = $('.tab-btn[data-q="1"]').classList.contains("active") && list.children.length === 0;
       btn.hidden = !first;
-      say.textContent = first ? "누른 뒤 Enter" : `${S.who}이 할 법한 말을 이어서 써 보세요.`;
+      say.textContent = first ? "누른 뒤 Enter를 누르세요." : `${S.who}이 할 만한 말을 이어서 입력해 보세요.`;
     };
     new MutationObserver(refresh).observe(list, { childList: true });
     document.querySelectorAll(".tab-btn").forEach((b) => b.addEventListener("click", () => setTimeout(refresh, 0)));
@@ -115,9 +115,9 @@
   nav.classList.add("practice-nav");
   const title = nav.querySelector(".page-title");
   const tag = document.createElement("b");
-  tag.textContent = "연습판";
+  tag.textContent = "검토용";
   const text = document.createElement("span");
-  text.innerHTML = `측정값은 이미 들어 있습니다. <strong>${S.who}이 되어</strong> 오른쪽 AI 튜터와 이야기해 보세요.`;
+  text.innerHTML = `측정값이 미리 입력되어 있습니다. <strong>${S.who} 입장에서</strong> 오른쪽 AI 튜터와 대화해 보세요.`;
   title.replaceChildren(tag, document.createTextNode(S.name), text);
   const link = document.createElement("a");
   link.href = S.other.file;
@@ -149,7 +149,7 @@
     if (!e.isTrusted || !(e.target instanceof Element) || !e.target.closest(LOCKED)) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    toast("연습판에서는 측정값을 바꾸지 않습니다. 오른쪽 AI 튜터와 이야기해 보세요.");
+    toast("검토용 웹앱에서는 측정값을 바꿀 수 없습니다. 오른쪽 AI 튜터와 대화해 보세요.");
   }, true);
   document.addEventListener("keydown", (e) => {   // 온도 칸에서 Enter
     if (e.isTrusted && e.key === "Enter" && e.target.id === "temp-custom-input") { e.preventDefault(); e.stopImmediatePropagation(); }

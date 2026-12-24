@@ -3,30 +3,30 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>연습판 — 증기 압력의 동적 평형</title>
+    <title>AI 튜터 검토용 — 증기 압력의 동적 평형</title>
     <meta name="robots" content="noindex">
     <link rel="stylesheet" href="css/practice.css">
     <!-- ?v= = 캐시 무효화 (옛 main.js 캐시 + 새 페이지 파일 → 중복 선언으로 빈 화면 방지). 로컬 js·css 모두 같은 값,
          동결·배포 때 네 페이지(boyle·vapor·dalton·particles)를 함께 올림 — tests/page-boot-test.js 가 빠짐·어긋남을 잡음. vendor/ 는 경로에 버전 -->
-    <link rel="stylesheet" href="css/style.css?v=2026-12-23">
+    <link rel="stylesheet" href="css/style.css?v=2026-12-24">
     <!-- defer 로드. docx(보일 보고서 전용)는 로드하지 않음. godirect = Vernier 센서 모드 (버전 고정) -->
     <script src="vendor/p5@1.11.2/lib/p5.min.js" defer></script>
     <script src="vendor/@vernier/godirect@1.8.3/dist/godirect.min.umd.js" defer></script>
-    <script src="js/simulation.js?v=2026-12-23" defer></script>
-    <script src="js/renderer.js?v=2026-12-23" defer></script>
-    <script src="js/protocol.js?v=2026-12-23" defer></script>
-    <script src="js/serial.js?v=2026-12-23" defer></script>
-    <script src="js/vernier.js?v=2026-12-23" defer></script>
-    <script src="js/logger.js?v=2026-12-23" defer></script>
-    <script src="js/tutor.js?v=2026-12-23" defer></script>
-    <script src="js/ui.js?v=2026-12-23" defer></script>
-    <script src="js/vapor.js?v=2026-12-23" defer></script>
-    <script src="js/vapor-mbl.js?v=2026-12-23" defer></script>
-    <script src="js/vapor-tutor.js?v=2026-12-23" defer></script>
-    <script src="js/vapor-app.js?v=2026-12-23" defer></script>
-    <script src="js/main.js?v=2026-12-23" defer></script>
-    <script src="js/practice-data.js?v=2026-12-23" defer></script>
-    <script src="js/practice.js?v=2026-12-23" defer></script>
+    <script src="js/simulation.js?v=2026-12-24" defer></script>
+    <script src="js/renderer.js?v=2026-12-24" defer></script>
+    <script src="js/protocol.js?v=2026-12-24" defer></script>
+    <script src="js/serial.js?v=2026-12-24" defer></script>
+    <script src="js/vernier.js?v=2026-12-24" defer></script>
+    <script src="js/logger.js?v=2026-12-24" defer></script>
+    <script src="js/tutor.js?v=2026-12-24" defer></script>
+    <script src="js/ui.js?v=2026-12-24" defer></script>
+    <script src="js/vapor.js?v=2026-12-24" defer></script>
+    <script src="js/vapor-mbl.js?v=2026-12-24" defer></script>
+    <script src="js/vapor-tutor.js?v=2026-12-24" defer></script>
+    <script src="js/vapor-app.js?v=2026-12-24" defer></script>
+    <script src="js/main.js?v=2026-12-24" defer></script>
+    <script src="js/practice-data.js?v=2026-12-24" defer></script>
+    <script src="js/practice.js?v=2026-12-24" defer></script>
     <!-- fixup 17a 의 <head> 인라인 접힘 스크립트 삭제 — <body> 생성 전에 실행돼 1600px 미만에서
          매번 TypeError (document.body = null). 같은 동작을 main.js 상단(_narrowViewport)이 수행.
          2026-12-11: main.js 는 defer 라 첫 화면 뒤에 돌 수 있어 창이 잠깐 보였다 접혔음 → <body> 바로 뒤 인라인으로 먼저 접음 (네 페이지 공통). -->
@@ -120,6 +120,7 @@
              계산한 증기 압력은 늘 보임 (데워지는·식는 중에도 — 옆 글 '데워지는 중 — 아직 변하는 값', vaporMblPvapView).
              2026-12-16 뒤: 입자 그림 아래 = 입자 모형의 증발·응축 속도 (속도 그래프 | 수증기 입자 수 그래프 나란히), 오른쪽 둘째 칸 = 준비 점검 · 교사용
              — 두 자리를 바꿈 (좌우 폭은 그대로. 오른쪽 카드가 입자 그림보다 길어 왼쪽에 빈자리가 크게 남던 것).
+             2026-12-24: 시뮬레이션 모드의 두 그래프도 입자 그림 아래로 옮김 (아래 #vapor-sim-region) — 두 모드의 가운데 줄이 같은 배치.
              보정: P_air(T) = (P₀ − P_vap(T₀))·T/T₀, P_vap = 센서 압력 − P_air(물 온도) -->
         <section id="vapor-mbl-panel" class="vapor-mbl-panel" aria-label="Vernier 센서 측정" hidden>
             <!-- 위: 단계 막대 · '지금 할 일'과 그 단계의 버튼 · 센서 연결 (시뮬레이션 모드의 '실험 설정' 줄 자리) -->
@@ -397,6 +398,20 @@
                     </div>
                 </div>
                 <p class="vapor-event-legend">노란 입자 = 방금 증발 · 분홍 자리 = 방금 응축 (사건의 일부만 표시)</p>
+                <!-- 입자 그림 아래: 속도 그래프 | 수증기 입자 수 그래프 나란히 (좁으면 위아래로) — 센서 모드와 같은 자리·같은 class
+                     (2026-12-24 — 전: 오른쪽 '증발 / 응축 속도' 카드에 위아래. 카드에는 속도 숫자·비율·배지·[⊕ 평형 확정] 이 남음) -->
+                <section class="vapor-mbl-rate" aria-label="증발·응축 속도 그래프">
+                    <h4 class="vapor-mbl-rate-head">증발·응축 속도 그래프</h4>
+                    <div class="vapor-mbl-rate-pair">
+                        <div class="vapor-mbl-rate-cell">
+                            <canvas id="vapor-rate-canvas" class="vapor-mbl-rate-canvas" aria-label="증발·응축 속도 그래프"></canvas>
+                        </div>
+                        <div class="vapor-mbl-rate-cell">
+                            <canvas id="vapor-count-canvas" class="vapor-mbl-rate-canvas" aria-label="수증기 입자 수 그래프 (입자 모형)"></canvas>
+                            <p class="vapor-mbl-count-note">증발이 응축보다 많으면 늘어나고, 같으면 그대로입니다 (입자 모형)</p>
+                        </div>
+                    </div>
+                </section>
             </section>
 
             <!-- 우: 영역 2 — 3 카드 -->
@@ -490,9 +505,6 @@
                 <!-- rate 카드 -->
                 <section class="vapor-card vapor-card-rate">
                     <h4>증발 / 응축 속도</h4>
-                    <canvas id="vapor-rate-canvas" width="256" height="140"></canvas>
-                    <canvas id="vapor-count-canvas" width="256" height="110" aria-label="수증기 입자 수 그래프 (입자 모형)"></canvas>
-                    <p class="vapor-card-note vapor-count-note">증발이 응축보다 많으면 늘어나고, 같으면 그대로입니다 (입자 모형)</p>
                     <div class="vapor-rate-readouts">
                         <div class="vapor-rate-cell">
                             <span class="vapor-rate-label">증발</span>
@@ -519,7 +531,7 @@
                         </button>
                     </div>
                     <p class="vapor-card-note">
-                        두 곡선이 만나는 시점 = 정성적 평형. 비율이 1.0 근처로 유지되어 배지가 '평형 감지'(녹색)가 되면 [⊕ 평형 확정]을 누릅니다.
+                        속도 그래프의 두 곡선이 만나는 시점 = 정성적 평형. 비율이 1.0 근처로 유지되어 배지가 '평형 감지'(녹색)가 되면 [⊕ 평형 확정]을 누릅니다.
                     </p>
                 </section>
 

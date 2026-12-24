@@ -451,7 +451,7 @@ async function initBasicApp(params) {
 
     initPlaybackControls();
 
-    window.CastPractice?.boyle({   // 연습판
+    window.CastPractice?.boyle({   // 검토용
         loadPoints: measApi.loadPracticePoints,
         setPressure: (v) => { devSlider.setPressureValue(v); sensorManager.source?.setPressure?.(v); },
         tempK: currentTempKelvin(),

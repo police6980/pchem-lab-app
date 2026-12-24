@@ -4,9 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex">
-    <title>AI 튜터 연습판</title>
+    <title>AI 튜터 검토용 웹앱</title>
     <style>
-        /* 연습판의 첫 화면 — 동결한 앱의 첫 화면(web/index.html) 대신 쓴다. 키를 저장하는 글(맨 아래 script)은 build.cjs 가 앱에서 그대로 옮겨 넣는다. */
+        /* 검토용 웹앱의 첫 화면 — 동결한 앱의 첫 화면(web/index.html) 대신 쓴다. 키를 저장하는 글(맨 아래 script)과 학생 수준은 build.cjs 가 넣는다. */
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Pretendard", "Apple SD Gothic Neo", sans-serif; background: #f3f6f6; color: #17212b; line-height: 1.5; word-break: keep-all; }
         main { max-width: 880px; margin: 0 auto; padding: 36px 24px 48px; }
@@ -33,25 +33,25 @@
 </head>
 <body>
 <main>
-    <h1>AI 튜터 연습판</h1>
-    <p>측정값이 미리 들어 있습니다. 실험을 하지 않고 AI 튜터와 바로 이야기할 수 있습니다.</p>
+    <h1>AI 튜터 검토용 웹앱</h1>
+    <p>측정값이 미리 입력되어 있어, 실험하지 않고 AI 튜터와 바로 대화할 수 있습니다.</p>
 
     <section>
-        <h2>API 키 넣기</h2>
+        <h2>API 키 입력</h2>
         <div class="form">
             <input type="password" id="api-key-input" placeholder="sk-ant-..." autocomplete="off" aria-label="API 키">
             <button type="button" id="api-key-save">저장</button>
             <button type="button" id="api-key-clear">삭제</button>
         </div>
         <div id="api-key-status" class="api-key-status empty"></div>
-        <p class="hint">키는 이 탭에만 저장되고, 튜터에게 말을 보낼 때 Anthropic으로만 갑니다. 다 쓰면 [삭제]를 누르세요.</p>
+        <p class="hint">API 키는 현재 탭에만 저장되고, 메시지를 보낼 때 Anthropic으로만 전송됩니다. 사용이 끝나면 [삭제]를 누르세요.</p>
     </section>
 
     <section>
-        <h2>실험 고르기</h2>
+        <h2>실험 선택</h2>
         <div class="go">
-            <a href="boyle.html"><b>보일 법칙</b><span>중학생이 되어 이야기하기</span></a>
-            <a href="vapor.html"><b>증기 압력</b><span>고등학생이 되어 이야기하기</span></a>
+            <a href="boyle.html"><b>보일 법칙</b><span>고등학생 입장에서 대화하기</span></a>
+            <a href="vapor.html"><b>증기 압력</b><span>고등학생 입장에서 대화하기</span></a>
         </div>
     </section>
 </main>

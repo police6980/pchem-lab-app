@@ -453,6 +453,7 @@ function initVaporTutor(deps) {
         buildDataContext: () => {
             const w = deps.getWorld();
             const inputs = deps.getInputs();
+            const mode = deps.getMode ? deps.getMode() : "mock";     // "mock" | "vernier"
             return {
                 V_flask: inputs.vFlask,
                 V_liquid: inputs.vLiquid,
@@ -461,7 +462,9 @@ function initVaporTutor(deps) {
                 T_celsius: w?.T_celsius ?? null,
                 P_kPa: w?.pressureKPa ?? null,
                 elapsed_sec: w?.elapsedSec ?? null,
-                gasParticles: w?.gasParticles?.length ?? null,
+                // 시뮬레이션 모드 = 화면의 '기체 입자 N 개'·그래프와 같은 수 (2026-12-24b — 전: 그려진 입자만).
+                // 센서 모드 = 그림에 그려진 입자 수 그대로 — 지시문이 '화면에는 이 숫자가 없으니' 라고 알려 주는 값
+                gasParticles: (mode === "vernier" ? w?.gasParticles?.length : w?.gasCountShown) ?? null,
                 equilibriumState: w?._equilibriumState ?? "none",
                 equilibriumDetected: w?.equilibriumDetected ?? false,
                 equilibriumConfirmed: w?.equilibriumConfirmed ?? false,
@@ -469,7 +472,7 @@ function initVaporTutor(deps) {
                 evapEMA: w?.evapEMA ?? null,
                 condEMA: w?.condEMA ?? null,
                 measurementPoints: deps.getMeasurementPoints(),
-                mode: deps.getMode ? deps.getMode() : "mock",     // "mock" | "vernier"
+                mode,
                 sensor: deps.getSensorContext ? deps.getSensorContext() : null,
             };
         },

@@ -4123,8 +4123,9 @@ body[data-page="vapor"] .vapor-mbl-readout-big strong {
     font-size: 28px;
     line-height: 1.1;
 }
-/* 증기 압력 압력계 — 시뮬레이션 카드와 같은 SVG, 숫자는 HTML (#vapor-mbl-pvap — 화면 낭독기·시험이 읽음) 을 호 안에 겹침.
-   상자 높이 = SVG 높이 (align-self) 라 % 위치가 시뮬레이션 압력계 숫자 자리 (viewBox y ≈ 92 / 120) 와 맞음 */
+/* 증기 압력 압력계 — 두 모드가 함께 씀 (2026-12-24b, 전: 센서 모드만). 같은 SVG 위에 숫자와 단위를 HTML 로 겹침
+   (#vapor-pressure-val · #vapor-mbl-pvap — 화면 낭독기·시험이 읽음). 상자 높이 = SVG 높이 (align-self) 라 % 위치가
+   호 안 (viewBox y ≈ 92 / 120) 에 맞고, 바늘 가운데 점 (y 105) 보다 위 */
 body[data-page="vapor"] .vapor-tp-pressure-left.vapor-mbl-gauge {
     display: block;
     position: relative;

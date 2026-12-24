@@ -684,6 +684,14 @@ class VaporWorld {
     get surfaceCount() { return this.surfaceParticles.length; }
     get gasCount() { return this.gasParticles.length; }
     get ghostGasCount() { return this.ghostGasParticles.length; }
+    // 화면에 적는 수증기 입자 수 (2026-12-24b) — '온도와 증기 압력' 카드의 '기체 입자 N 개'·막대와 튜터 맥락.
+    // 수증기 입자 수 그래프의 오른쪽 위 숫자와 같은 수: 마지막 1 s 칸의 gas_eq = (가시 + ghost) × ρ 반올림. 첫 칸이 생기기 전 = null (둘 다 "—").
+    // 전에는 그림에 그려진 입자만 셈 (gasParticles.length) — 그려진 입자끼리는 크기가 있어 서로 부딪치므로 붐빌수록 기체에
+    // 적게 남아, 전체 입자로 셈하는 압력·그래프보다 적었음 (평형에서 45 °C 약 6 %, 65 °C 약 13 %).
+    get gasCountShown() {
+        const last = this.rateHistory[this.rateHistory.length - 1];
+        return last && Number.isFinite(last.gas_eq) ? Math.round(last.gas_eq) : null;
+    }
     // 경과 시간 = [실험 시작] 뒤 시뮬레이션이 돈 시간 (2026-11-28) — '확정 시각'·CSV 시뮬_평형도달_s·⏱ 표시·튜터 맥락.
     // 마지막 update 시각까지만 셈 (frame 사이나 rAF 가 멈춘 숨긴 탭 동안 늘지 않음), 돌지 못한 시간은 shiftWallClock 이 뺌.
     // 이전: 지금 벽시계 − startT (숨긴 탭·5 fps 아래에서 시뮬레이션이 멈춘 시간도 들어감).

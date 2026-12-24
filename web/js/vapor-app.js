@@ -1171,9 +1171,10 @@ function initVaporApp(params) {
             }
             // fixup 15h — surfaceCount / gasCount / latticeCount readout 폐기 → 15p gasCount 부활
             // fixup 15s — particlesBar width 갱신 (정적 max 1000, gasCount/1000×100% clamp)
-            const nGas = world.gasParticles.length;
-            dom.gasCount.textContent = String(nGas);
-            dom.particlesBar.style.width = `${Math.min(100, (nGas / 1000) * 100).toFixed(1)}%`;
+            // 2026-12-24b — 아래 수증기 입자 수 그래프와 같은 수 (전: 그림에 그려진 입자만 세어 65 °C 에서 약 13 % 적었음). 시작 뒤 1 s 는 둘 다 "—"
+            const nGas = world.gasCountShown;
+            dom.gasCount.textContent = nGas == null ? "—" : String(nGas);
+            dom.particlesBar.style.width = `${Math.min(100, ((nGas ?? 0) / 1000) * 100).toFixed(1)}%`;
             // fixup 15n — 5 상태 배지 (none / near / detected / confirmed / exited)
             switch (eqState) {
                 case "confirmed":
